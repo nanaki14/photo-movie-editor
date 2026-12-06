@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState, type DragEvent } from "react";
+import { useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import { getSlideStartTime } from "../../project/timeline.ts";
 import { Button } from "../../ui/Button.tsx";
 import { colors, radius, space } from "../../ui/tokens.stylex.ts";
@@ -10,6 +10,14 @@ import { Thumbnail } from "./Thumbnail.tsx";
 /** タイムライン内のドラッグで運ぶデータの種類。ファイルのドロップと区別する */
 const SLIDE_DRAG_TYPE = "application/x-photo-movie-slide";
 
+type SlideAction = "select" | "move-before" | "move-after";
+
+/** 操作の後にフォーカスを戻す先 */
+interface FocusRequest {
+  slideId: string;
+  action: SlideAction;
+}
+
 /** スライドを順番に並べた一覧。選択・並べ替え・削除ができる */
 export function Timeline() {
   const slides = useProjectStore((state) => state.project.slides);
@@ -18,6 +26,23 @@ export function Timeline() {
   const selectedSlideId = useProjectStore((state) => state.selectedSlideId);
   const { removeSlide, selectSlide, moveSlide } = projectStore.getState();
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const draggingIdRef = useRef<string | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const focusRequestRef = useRef<FocusRequest | null>(null);
+
+  // 並べ替え・削除で要素が入れ替わってもキーボード操作を続けられるよう、フォーカスを戻す。
+  // 依頼は 1 回で消費するため、毎回のレンダリング後に確認して問題ない
+  useLayoutEffect(() => {
+    const request = focusRequestRef.current;
+    if (!request) return;
+    focusRequestRef.current = null;
+    const find = (action: SlideAction) =>
+      listRef.current?.querySelector<HTMLButtonElement>(
+        `[data-slide-id="${request.slideId}"][data-action="${action}"]`,
+      );
+    const target = find(request.action);
+    (target && !target.disabled ? target : find("select"))?.focus();
+  });
 
   if (slides.length === 0) {
     return <p {...stylex.props(styles.empty)}>写真がまだありません</p>;
@@ -29,11 +54,28 @@ export function Timeline() {
     playbackStore.getState().seek(getSlideStartTime(slides, index));
   };
 
+  const move = (slideId: string, toIndex: number, action: SlideAction) => {
+    focusRequestRef.current = { slideId, action };
+    moveSlide(slideId, toIndex);
+  };
+
+  const remove = (index: number) => {
+    const neighbor = slides[index + 1] ?? slides[index - 1];
+    if (neighbor) focusRequestRef.current = { slideId: neighbor.id, action: "select" };
+    removeSlide(slides[index]!.id);
+  };
+
   const handleDragOver = (e: DragEvent, slideId: string) => {
     if (!e.dataTransfer.types.includes(SLIDE_DRAG_TYPE)) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
-    setDropTargetId(slideId);
+    setDropTargetId(slideId === draggingIdRef.current ? null : slideId);
+  };
+
+  const handleDragLeave = (e: DragEvent, slideId: string) => {
+    // 子要素への移動でも dragleave が起きるため、項目の外に出たときだけ解除する
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setDropTargetId((id) => (id === slideId ? null : id));
   };
 
   const handleDrop = (e: DragEvent, index: number) => {
@@ -45,7 +87,7 @@ export function Timeline() {
   };
 
   return (
-    <ol role="list" aria-label="タイムライン" {...stylex.props(styles.list)}>
+    <ol ref={listRef} role="list" aria-label="タイムライン" {...stylex.props(styles.list)}>
       {slides.map((slide, index) => {
         const name = photos[slide.photoId]?.name ?? "";
         const position = `${index + 1}枚目`;
@@ -55,13 +97,17 @@ export function Timeline() {
             key={slide.id}
             draggable
             onDragStart={(e) => {
+              draggingIdRef.current = slide.id;
               e.dataTransfer.setData(SLIDE_DRAG_TYPE, slide.id);
               e.dataTransfer.effectAllowed = "move";
             }}
             onDragOver={(e) => handleDragOver(e, slide.id)}
-            onDragLeave={() => setDropTargetId((id) => (id === slide.id ? null : id))}
+            onDragLeave={(e) => handleDragLeave(e, slide.id)}
             onDrop={(e) => handleDrop(e, index)}
-            onDragEnd={() => setDropTargetId(null)}
+            onDragEnd={() => {
+              draggingIdRef.current = null;
+              setDropTargetId(null);
+            }}
             {...stylex.props(
               styles.item,
               isSelected && styles.selected,
@@ -70,6 +116,8 @@ export function Timeline() {
           >
             <button
               type="button"
+              data-slide-id={slide.id}
+              data-action="select"
               aria-pressed={isSelected}
               aria-label={`${position}を選択（${name}）`}
               onClick={() => select(slide.id, index)}
@@ -85,7 +133,9 @@ export function Timeline() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => moveSlide(slide.id, index - 1)}
+                data-slide-id={slide.id}
+                data-action="move-before"
+                onClick={() => move(slide.id, index - 1, "move-before")}
                 disabled={index === 0}
                 aria-label={`${position}を前へ移動`}
               >
@@ -94,7 +144,9 @@ export function Timeline() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => moveSlide(slide.id, index + 1)}
+                data-slide-id={slide.id}
+                data-action="move-after"
+                onClick={() => move(slide.id, index + 1, "move-after")}
                 disabled={index === slides.length - 1}
                 aria-label={`${position}を後ろへ移動`}
               >
@@ -103,7 +155,7 @@ export function Timeline() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => removeSlide(slide.id)}
+                onClick={() => remove(index)}
                 aria-label={`${position}を削除`}
               >
                 ×

@@ -83,10 +83,11 @@ describe("moveSlide", () => {
     ]);
   });
 
-  it("位置が変わらない・ID が存在しないなら同じオブジェクトを返す", () => {
+  it("位置が変わらない・ID が存在しない・位置が数値でないなら同じオブジェクトを返す", () => {
     const project = threeSlides();
     expect(moveSlide(project, "slide-1", 1)).toBe(project);
     expect(moveSlide(project, "missing", 0)).toBe(project);
+    expect(moveSlide(project, "slide-1", Number.NaN)).toBe(project);
   });
 });
 
@@ -101,9 +102,12 @@ describe("setSlideDuration / setAllSlideDurations", () => {
     expect(project.slides.map((s) => s.duration)).toEqual([1, 1, 1]);
   });
 
-  it("値が変わらなければ同じオブジェクトを返す", () => {
+  it("値が変わらない・数値でなければ同じオブジェクトを返す", () => {
     const project = threeSlides();
     expect(setSlideDuration(project, "slide-0", 1.5)).toBe(project);
+    expect(setSlideDuration(project, "slide-0", Number.NaN)).toBe(project);
+    expect(setAllSlideDurations(project, 1.5)).toBe(project);
+    expect(setAllSlideDurations(createProject(), 1)).toEqual(createProject());
   });
 });
 
@@ -121,5 +125,16 @@ describe("setSlideFit / setAspectRatio / setBackgroundColor", () => {
     const project = createProject();
     expect(setBackgroundColor(project, "#FFAA00").backgroundColor).toBe("#ffaa00");
     expect(setBackgroundColor(project, "red")).toBe(project);
+  });
+});
+
+describe("変化のない操作", () => {
+  it("同じ値を設定したら同じオブジェクトを返す", () => {
+    const project = threeSlides();
+    expect(setSlideFit(project, "slide-0", "cover")).toBe(project);
+    expect(setAspectRatio(project, project.aspectRatio)).toBe(project);
+    expect(setBackgroundColor(project, "#000000")).toBe(project);
+    const white = setBackgroundColor(project, "#ffffff");
+    expect(setBackgroundColor(white, "#FFFFFF")).toBe(white);
   });
 });

@@ -45,7 +45,7 @@ export function removeSlide(project: Project, slideId: string): Project {
 /** スライドを `toIndex` の位置へ移動する。範囲外の位置は先頭・末尾に丸める */
 export function moveSlide(project: Project, slideId: string, toIndex: number): Project {
   const fromIndex = project.slides.findIndex((slide) => slide.id === slideId);
-  if (fromIndex < 0) return project;
+  if (fromIndex < 0 || !Number.isFinite(toIndex)) return project;
 
   const target = Math.min(Math.max(0, Math.trunc(toIndex)), project.slides.length - 1);
   if (target === fromIndex) return project;
@@ -58,12 +58,15 @@ export function moveSlide(project: Project, slideId: string, toIndex: number): P
 
 /** スライドの表示秒数を変える。許容範囲に丸める */
 export function setSlideDuration(project: Project, slideId: string, duration: number): Project {
+  if (!Number.isFinite(duration)) return project;
   return updateSlide(project, slideId, { duration: clampSlideDuration(duration) });
 }
 
 /** すべてのスライドの表示秒数をそろえる */
 export function setAllSlideDurations(project: Project, duration: number): Project {
+  if (!Number.isFinite(duration)) return project;
   const clamped = clampSlideDuration(duration);
+  if (project.slides.every((slide) => slide.duration === clamped)) return project;
   return {
     ...project,
     slides: project.slides.map((slide) => ({ ...slide, duration: clamped })),
@@ -80,8 +83,9 @@ export function setAspectRatio(project: Project, aspectRatio: AspectRatio): Proj
 
 /** 余白の色を変える。#rrggbb 以外は無視する */
 export function setBackgroundColor(project: Project, color: string): Project {
-  if (!/^#[0-9a-f]{6}$/i.test(color) || color === project.backgroundColor) return project;
-  return { ...project, backgroundColor: color.toLowerCase() };
+  const normalized = color.toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(normalized) || normalized === project.backgroundColor) return project;
+  return { ...project, backgroundColor: normalized };
 }
 
 function updateSlide(

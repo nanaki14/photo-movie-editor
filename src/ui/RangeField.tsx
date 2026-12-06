@@ -32,7 +32,8 @@ export function RangeField({
         <label htmlFor={id} {...stylex.props(styles.label)}>
           {label}
         </label>
-        <output htmlFor={id} {...stylex.props(styles.value)}>
+        {/* 値は aria-valuetext で読み上げるため、output のライブリージョンは止める */}
+        <output htmlFor={id} aria-live="off" {...stylex.props(styles.value)}>
           {text}
         </output>
       </div>

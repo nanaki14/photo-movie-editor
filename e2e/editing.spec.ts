@@ -91,3 +91,27 @@ test("縦横比を変えるとプレビューの形が変わる", async ({ page 
     })
     .toBeCloseTo(16 / 9, 1);
 });
+
+test("選択中の写真を削除すると選択が解除され、隣の写真にフォーカスが移る", async ({ page }) => {
+  await page.getByRole("button", { name: /^1枚目を選択/ }).click();
+  await page.getByRole("button", { name: "1枚目を削除" }).click();
+
+  await expect(page.getByText("タイムラインで写真を選ぶと、1 枚ずつ設定できます")).toBeVisible();
+  await expect(page.getByText("0:00.0 / 0:01.5")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^1枚目を選択/ })).toBeFocused();
+});
+
+test("キーボードで続けて並べ替えられる", async ({ page }) => {
+  const files = await createImages(page, [
+    { name: "green.png", width: 600, height: 600, fill: "#00ff00" },
+  ]);
+  await page.getByLabel("写真ファイル").setInputFiles(files);
+
+  // 1 枚目（赤）を末尾まで 2 回動かす。フォーカスは移動した写真のボタンに残る
+  await page.getByRole("button", { name: "1枚目を後ろへ移動" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "2枚目を後ろへ移動" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  // 末尾ではボタンが無効になるため、選択ボタンにフォーカスが移る
+  await expect(page.getByRole("button", { name: /^3枚目を選択（red\.png）/ })).toBeFocused();
+});
