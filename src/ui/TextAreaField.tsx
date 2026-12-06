@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
 import { colors, radius, space } from "./tokens.stylex.ts";
+import { breakpoints } from "./breakpoints.stylex.ts";
 
 interface TextAreaFieldProps {
   label: string;
@@ -47,7 +48,11 @@ const styles = stylex.create({
     backgroundColor: colors.background,
     color: colors.text,
     fontFamily: "inherit",
-    fontSize: 13,
+    // iOS Safari は 16px 未満の入力欄にフォーカスすると画面を拡大するため、スマホでは 16px にする
+    fontSize: {
+      default: 13,
+      [breakpoints.compact]: 16,
+    },
     lineHeight: 1.5,
     resize: "vertical",
     outlineOffset: -1,

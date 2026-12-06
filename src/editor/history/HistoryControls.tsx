@@ -1,5 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
+import { Redo2, Undo2 } from "lucide-react";
 import { Button } from "../../ui/Button.tsx";
+import { breakpoints } from "../../ui/breakpoints.stylex.ts";
 import { space } from "../../ui/tokens.stylex.ts";
 import { projectStore, useProjectStore } from "../projectStore.ts";
 import { getShortcutLabels } from "./shortcuts.ts";
@@ -20,8 +22,10 @@ export function HistoryControls() {
         disabled={!canUndo}
         title={labels.undo}
         aria-keyshortcuts={labels.undoAria}
+        aria-label="元に戻す"
       >
-        元に戻す
+        <Undo2 size={16} aria-hidden />
+        <span {...stylex.props(styles.label)}>元に戻す</span>
       </Button>
       <Button
         size="sm"
@@ -30,8 +34,10 @@ export function HistoryControls() {
         disabled={!canRedo}
         title={labels.redo}
         aria-keyshortcuts={labels.redoAria}
+        aria-label="やり直す"
       >
-        やり直す
+        <Redo2 size={16} aria-hidden />
+        <span {...stylex.props(styles.label)}>やり直す</span>
       </Button>
     </div>
   );
@@ -41,5 +47,12 @@ const styles = stylex.create({
   root: {
     display: "flex",
     gap: space.xs,
+  },
+  // スマホではアイコンだけにする（名前は aria-label で付ける）
+  label: {
+    display: {
+      default: null,
+      [breakpoints.compact]: "none",
+    },
   },
 });

@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps } from "react";
 import { colors, radius, space } from "./tokens.stylex.ts";
+import { breakpoints } from "./breakpoints.stylex.ts";
 
 type ButtonProps = Omit<ComponentProps<"button">, "className" | "style"> & {
   variant?: "primary" | "secondary" | "ghost";
@@ -61,7 +62,15 @@ const styles = stylex.create({
     flexShrink: 0,
   },
   small: {
-    minHeight: 24,
+    // スマホでは指で押しやすい大きさにする
+    minHeight: {
+      default: 24,
+      [breakpoints.compact]: 36,
+    },
+    minWidth: {
+      default: null,
+      [breakpoints.compact]: 36,
+    },
     paddingInline: space.xs,
     fontSize: 12,
   },

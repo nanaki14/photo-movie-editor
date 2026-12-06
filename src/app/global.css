@@ -13,8 +13,19 @@ body,
 }
 
 body {
+  /* スマホでページ全体が引っぱられて動かないようにする（スクロールは各パネルの中で行う） */
+  overscroll-behavior: none;
   background: #0b0b0f;
   color: #f4f4f5;
   font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* タップの遅延（ダブルタップでの拡大待ち）をなくす */
+button,
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
 }
