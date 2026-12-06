@@ -23,6 +23,9 @@ pnpm-debug.log*
 # Claude Code (personal settings)
 .claude/settings.local.json
 
+# Cloudflare (cf deploy の出力)
+.cloudflare/
+
 # Playwright
 playwright-report/
 test-results/

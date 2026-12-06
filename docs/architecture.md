@@ -17,6 +17,7 @@
 | 描画・エフェクト       | WebGL2 + GLSL ES 3.00                                   | フィルター類を含むエフェクトはすべて GLSL                      |
 | 動画の書き出し         | WebCodecs + [Mediabunny](https://mediabunny.dev/)       | [ADR 0001](adr/0001-video-export.md)                           |
 | プロジェクトの保存     | IndexedDB（自動保存）                                   | [ADR 0002](adr/0002-project-autosave.md)                       |
+| 公開                   | Cloudflare Workers（静的アセットのみ）                  | `cf deploy dist`。設定は `cloudflare.config.ts`                |
 
 ## ディレクトリ構成
 
