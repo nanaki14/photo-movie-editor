@@ -95,7 +95,15 @@ const styles = stylex.create({
     backgroundColor: {
       default: colors.background,
       ":hover": colors.surfaceRaised,
+      ":is([aria-pressed=true])": colors.surfaceRaised,
     },
+    outlineOffset: 2,
+    outlineStyle: {
+      default: "none",
+      ":focus-visible": "solid",
+    },
+    outlineWidth: 2,
+    outlineColor: colors.accent,
     color: colors.text,
     fontFamily: "inherit",
     fontSize: 12,

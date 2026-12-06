@@ -59,6 +59,7 @@ vec3 adjustColor(vec3 color) {
   return clamp(color, 0.0, 1.0);
 }
 
+// 縦横比は補正しない（出力枠に沿った楕円形に暗くなる）。sRGB 空間の値に掛ける
 float vignette(vec2 position) {
   // 中心 0、四隅 1 になる距離
   float distance = length((position - 0.5) * 2.0) / sqrt(2.0);
@@ -66,15 +67,20 @@ float vignette(vec2 position) {
 }
 
 vec3 addGrain(vec3 color) {
-  float cellSize = max(1.0, u_grainSize * u_pixelScale);
+  // 描画解像度での粒の大きさ。プレビューのように描画バッファが小さいと 1px 未満になる
+  float scaledSize = u_grainSize * u_pixelScale;
+  float cellSize = max(1.0, scaledSize);
   uvec2 cell = uvec2(floor(gl_FragCoord.xy / cellSize));
   uvec3 hash = pcg3d(uvec3(cell, u_seed));
   // 2 つの一様乱数の和で、0 付近に集まるノイズにする（-0.5〜0.5）
   float noise = (float(hash.x >> 8u) + float(hash.y >> 8u)) / 33554432.0 - 0.5;
-  // 暗部と明部では粒を弱め、中間調で目立たせる
+  // 1px 未満の粒は描けないため、その 1px に含まれる複数の粒を平均したときと同じ強さに弱める
+  // （平均した粒の強さは粒の大きさに比例する）。これでプレビューと書き出しの見た目をそろえる
+  float amplitude = u_grain * 0.35 * min(1.0, scaledSize);
+  // 中間調で強く、黒・白に近づくほど弱める。端で片側だけクリップされて明るさがずれるのを防ぐ
   float luma = dot(color, LUMA);
-  float weight = 1.0 - pow(abs(luma * 2.0 - 1.0), 2.0) * 0.6;
-  return clamp(color + noise * u_grain * 0.35 * weight, 0.0, 1.0);
+  float weight = 1.0 - pow(abs(luma * 2.0 - 1.0), 2.0);
+  return clamp(color + noise * amplitude * weight, 0.0, 1.0);
 }
 
 void main() {

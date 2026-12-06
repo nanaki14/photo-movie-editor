@@ -1,4 +1,4 @@
-import { getSlideAt } from "../project/timeline.ts";
+import { getFrameIndex, getSlideAt } from "../project/timeline.ts";
 import type { Project } from "../project/types.ts";
 import { createProgram, getUniformLocation, parseHexColor } from "./gl.ts";
 import { computeFitRect } from "./layout.ts";
@@ -118,8 +118,8 @@ export class FrameRenderer {
     gl.uniform1f(this.#uniforms.grain, effects.grain);
     gl.uniform1f(this.#uniforms.grainSize, effects.grainSize);
     gl.uniform1f(this.#uniforms.pixelScale, Math.min(width, height) / GRAIN_REFERENCE_SHORT_SIDE);
-    // 書き出しはフレーム区間の中央の時刻で描くため、floor でプレビューと同じフレーム番号になる
-    gl.uniform1ui(this.#uniforms.seed, Math.max(0, Math.floor(time * project.fps)));
+    // プレビューのシーク位置（frame / fps）と書き出しの時刻（区間の中央）が同じフレーム番号になる
+    gl.uniform1ui(this.#uniforms.seed, getFrameIndex(time, project.fps));
   }
 
   #getTexture(photoId: string, source: TexImageSource): WebGLTexture {

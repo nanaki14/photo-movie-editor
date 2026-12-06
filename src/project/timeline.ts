@@ -59,6 +59,14 @@ export function getFrameSampleTime(frameIndex: number, fps: number): number {
   return (frameIndex + 0.5) / fps;
 }
 
+/**
+ * 時刻 `time` が含まれるフレームの番号。
+ * `frame / fps * fps` が浮動小数点の誤差で `frame` をわずかに下回っても、前のフレームにならないようにする。
+ */
+export function getFrameIndex(time: number, fps: number): number {
+  return Math.max(0, Math.floor(time * fps + 1e-6));
+}
+
 /** 1 回の更新で進める時間の上限（秒）。タブが非表示だった間などに再生位置が飛ばないようにする */
 export const MAX_PLAYBACK_STEP = 0.25;
 

@@ -5,6 +5,12 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
+/** 点ごとに違う色が混ざり、どれも灰色（色の付かない粒）なら true */
+function isNoisy(snapshot: string): boolean {
+  const colors = JSON.parse(snapshot) as [number, number, number][];
+  return new Set(colors.map((c) => c.join(","))).size > 1 && colors.every((c) => isGray(c, 2));
+}
+
 async function loadSolid(page: import("@playwright/test").Page, fill: string) {
   const files = await createImages(page, [{ name: "photo.png", width: 600, height: 600, fill }]);
   await page.getByLabel("写真ファイル").setInputFiles(files);
@@ -63,20 +69,21 @@ test("粒子はフレームごとに変わり、同じフレームなら同じ�
   await page.getByLabel("粒子の強さ").fill("1");
   await page.getByLabel("粒子の大きさ").fill("4");
 
-  // 粒が大きいので、近くの 2 点でも別の値になりやすい。複数の点で 1 つでも違えばよい
+  // 横に並べた点の色をまとめて読む。粒が大きいので、点ごとに違う値になりやすい
   const points = [0.3, 0.4, 0.5, 0.6, 0.7].map((x) => ({ x, y: 0.5 }));
-  const read = async () => Promise.all(points.map((point) => readPixel(page, preview, point)));
+  const read = async () =>
+    JSON.stringify(await Promise.all(points.map((point) => readPixel(page, preview, point))));
 
   await seekBar.fill("10");
-  await page.waitForTimeout(100);
+  // 灰色の写真に、色の付かない粒が乗る
+  await expect.poll(async () => isNoisy(await read())).toBe(true);
   const frame10 = await read();
-  expect(new Set(frame10.map((c) => c[0])).size).toBeGreaterThan(1);
 
   await seekBar.fill("11");
-  await expect.poll(async () => JSON.stringify(await read())).not.toBe(JSON.stringify(frame10));
+  await expect.poll(read).not.toBe(frame10);
 
   await seekBar.fill("10");
-  await expect.poll(async () => JSON.stringify(await read())).toBe(JSON.stringify(frame10));
+  await expect.poll(read).toBe(frame10);
 });
 
 test("書き出した動画にもエフェクトがかかる", async ({ page }) => {
