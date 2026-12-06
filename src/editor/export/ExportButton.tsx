@@ -5,11 +5,19 @@ import { Button } from "../../ui/Button.tsx";
 import { colors, radius, space } from "../../ui/tokens.stylex.ts";
 import { playbackStore } from "../preview/playbackStore.ts";
 import { projectStore, useProjectStore } from "../projectStore.ts";
+import { canShareFile, prefersShareSheet, shareFile } from "./shareVideo.ts";
 
 type ExportState =
   | { status: "idle" }
   | { status: "exporting"; percent: number }
-  | { status: "done"; url: string; fileName: string }
+  | {
+      status: "done";
+      url: string;
+      file: File;
+      /** 共有シートに渡せるか（iPhone の写真アプリに保存できる経路） */
+      canShare: boolean;
+      shareError: string | null;
+    }
   | { status: "error"; message: string };
 
 /**
@@ -54,10 +62,14 @@ export function ExportButton() {
         },
       });
       controller.signal.throwIfAborted();
-      const url = URL.createObjectURL(video.blob);
       const fileName = `photo-movie-${formatTimestamp(new Date())}${video.fileExtension}`;
-      setState({ status: "done", url, fileName });
-      triggerDownload(url, fileName);
+      const file = new File([video.blob], fileName, { type: video.blob.type });
+      const url = URL.createObjectURL(file);
+      const canShare = canShareFile(file);
+      setState({ status: "done", url, file, canShare, shareError: null });
+      // スマホでは共有シートから写真アプリに保存してもらう。共有シートは利用者の操作の中でしか開けないため、
+      // ここでは開かずにボタンを出す
+      if (!(canShare && prefersShareSheet())) triggerDownload(url, fileName);
     } catch (error) {
       if (controller.signal.aborted) return;
       setState({
@@ -66,6 +78,15 @@ export function ExportButton() {
       });
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
+    }
+  };
+
+  const share = async (file: File) => {
+    try {
+      await shareFile(file);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setState((prev) => (prev.status === "done" ? { ...prev, shareError: message } : prev));
     }
   };
 
@@ -106,13 +127,28 @@ export function ExportButton() {
               </p>
             </>
           )}
-          {state.status === "done" && (
-            <p {...stylex.props(styles.text)}>
-              書き出しが完了しました。ダウンロードが始まらない場合は{" "}
-              <a href={state.url} download={state.fileName} {...stylex.props(styles.link)}>
-                こちら
-              </a>
-              から保存してください。
+          {state.status === "done" &&
+            (state.canShare && prefersShareSheet() ? (
+              <p {...stylex.props(styles.text)}>
+                書き出しが完了しました。「写真に保存・共有」から「ビデオを保存」を選ぶと、写真アプリに保存できます。
+                ファイルとして保存する場合は{" "}
+                <a href={state.url} download={state.file.name} {...stylex.props(styles.link)}>
+                  こちら
+                </a>
+                。
+              </p>
+            ) : (
+              <p {...stylex.props(styles.text)}>
+                書き出しが完了しました。ダウンロードが始まらない場合は{" "}
+                <a href={state.url} download={state.file.name} {...stylex.props(styles.link)}>
+                  こちら
+                </a>
+                から保存してください。
+              </p>
+            ))}
+          {state.status === "done" && state.shareError && (
+            <p role="alert" {...stylex.props(styles.text, styles.error)}>
+              共有できませんでした: {state.shareError}
             </p>
           )}
           {state.status === "error" && (
@@ -126,6 +162,11 @@ export function ExportButton() {
           {state.status === "error" && (
             <Button variant="primary" onClick={() => void startExport()}>
               もう一度
+            </Button>
+          )}
+          {state.status === "done" && state.canShare && (
+            <Button variant="primary" onClick={() => void share(state.file)}>
+              写真に保存・共有
             </Button>
           )}
           <Button onClick={() => dialogRef.current?.close()}>
