@@ -27,7 +27,7 @@ src/
 ├── app/                    # アプリの組み立て（ルートコンポーネント、グローバル CSS）
 ├── project/                # データモデルと純粋な操作。React・DOM に依存しない
 │   ├── types.ts            #   Project / Slide / Photo / TextOverlay などの型
-│   ├── constants.ts        #   秒数の範囲、出力解像度などの定数
+│   ├── constants.ts        #   選べる秒数、出力解像度などの定数
 │   ├── operations.ts       #   プロジェクトを変更する純粋関数（新しいオブジェクトを返す）
 │   ├── timeline.ts         #   合計時間、時刻 t のスライド、再生位置の計算
 │   ├── effects.ts          #   エフェクトの範囲・プリセット
@@ -47,6 +47,7 @@ src/
 │   ├── Editor.tsx          #   画面全体のレイアウト
 │   ├── projectStore.ts     #   編集中のプロジェクトのストア（zustand）
 │   ├── photoDecoder.ts     #   画像ファイル → ImageBitmap
+│   ├── slideDuration.ts    #   表示秒数の表記と選択肢
 │   ├── export/             #   書き出しボタンと進捗ダイアログ
 │   ├── history/            #   元に戻す・やり直す（履歴、ボタン、キーボードショートカット）
 │   ├── persistence/        #   プロジェクトの自動保存と復元（IndexedDB）

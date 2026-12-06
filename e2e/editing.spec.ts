@@ -42,15 +42,23 @@ test("写真ごと・全体の秒数を変えると合計時間が変わる", as
   await expect(page.getByText("0:00.0 / 0:03.0")).toBeVisible();
 
   await page.getByRole("button", { name: /^1枚目を選択/ }).click();
-  await page.getByLabel("表示する秒数").fill("2");
+  await page
+    .getByRole("group", { name: "表示する秒数" })
+    .getByRole("radio", { name: "2秒" })
+    .check();
   await expect(page.getByText("0:00.0 / 0:03.5")).toBeVisible();
-  await expect(page.getByLabel("すべての写真の秒数")).toHaveAttribute(
-    "aria-valuetext",
-    "個別に設定中",
-  );
 
-  await page.getByLabel("すべての写真の秒数").fill("1");
+  // 秒数がそろっていないときは、全体の秒数はどれも選ばれていない
+  const allDurations = page.getByRole("group", { name: "すべての写真の秒数" });
+  await expect(page.getByText("写真ごとに秒数が異なります")).toBeVisible();
+  for (const radio of await allDurations.getByRole("radio").all()) {
+    await expect(radio).not.toBeChecked();
+  }
+
+  await allDurations.getByRole("radio", { name: "1秒" }).check();
   await expect(page.getByText("0:00.0 / 0:02.0")).toBeVisible();
+  await expect(allDurations.getByRole("radio", { name: "1秒" })).toBeChecked();
+  await expect(page.getByText("写真ごとに秒数が異なります")).toBeHidden();
 });
 
 test("選択した写真を表示すると、その写真の先頭に移動する", async ({ page }) => {

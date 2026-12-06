@@ -1,11 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
-import { MAX_SLIDE_DURATION, MIN_SLIDE_DURATION } from "../../project/constants.ts";
 import type { FitMode, SlideMotion } from "../../project/types.ts";
 import { Button } from "../../ui/Button.tsx";
-import { RangeField } from "../../ui/RangeField.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { colors } from "../../ui/tokens.stylex.ts";
 import { projectStore, useProjectStore } from "../projectStore.ts";
+import { SLIDE_DURATION_CHOICES } from "../slideDuration.ts";
 import { InspectorSection } from "./InspectorSection.tsx";
 
 const FIT_OPTIONS: readonly { value: FitMode; label: string }[] = [
@@ -39,14 +38,11 @@ export function SlideSettings() {
 
   return (
     <InspectorSection title={`選択中の写真（${index + 1}枚目）`}>
-      <RangeField
+      <SegmentedControl
         label="表示する秒数"
-        min={MIN_SLIDE_DURATION}
-        max={MAX_SLIDE_DURATION}
-        step={0.1}
-        value={slide.duration}
-        format={(value) => `${value.toFixed(1)}秒`}
-        onChange={(duration) => setSlideDuration(slide.id, duration)}
+        options={SLIDE_DURATION_CHOICES}
+        value={String(slide.duration)}
+        onChange={(duration) => setSlideDuration(slide.id, Number(duration))}
       />
       <SegmentedControl
         label="収め方"

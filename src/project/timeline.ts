@@ -1,4 +1,4 @@
-import { MAX_SLIDE_DURATION, MIN_SLIDE_DURATION } from "./constants.ts";
+import { SLIDE_DURATION_OPTIONS } from "./constants.ts";
 import type { Slide } from "./types.ts";
 
 export interface SlideAtTime {
@@ -39,10 +39,16 @@ export function getSlideStartTime(slides: readonly Slide[], index: number): numb
   return getTotalDuration(slides.slice(0, Math.max(0, index)));
 }
 
-/** 表示秒数を許容範囲に収め、0.1 秒単位に丸める */
-export function clampSlideDuration(duration: number): number {
-  const clamped = Math.min(MAX_SLIDE_DURATION, Math.max(MIN_SLIDE_DURATION, duration));
-  return Math.round(clamped * 10) / 10;
+/**
+ * 表示秒数を、選べる値（SLIDE_DURATION_OPTIONS）のうち最も近いものに丸める。
+ * ちょうど中間なら短いほうにする。以前の 0.1 秒刻みの保存データもこれで読み込める。
+ */
+export function snapSlideDuration(duration: number): number {
+  let nearest: number = SLIDE_DURATION_OPTIONS[0];
+  for (const option of SLIDE_DURATION_OPTIONS) {
+    if (Math.abs(option - duration) < Math.abs(nearest - duration)) nearest = option;
+  }
+  return nearest;
 }
 
 /** 書き出すフレーム数 */

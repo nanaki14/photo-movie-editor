@@ -137,10 +137,9 @@ export const projectStore = createStore<ProjectStore>()((set, get) => {
     removeSlide: (slideId) => update((p) => removeSlide(p, slideId)),
     selectSlide: (slideId) => set({ selectedSlideId: slideId }),
     moveSlide: (slideId, toIndex) => update((p) => moveSlide(p, slideId, toIndex)),
-    setSlideDuration: (slideId, duration) =>
-      update((p) => setSlideDuration(p, slideId, duration), `slide-duration:${slideId}`),
-    setAllSlideDurations: (duration) =>
-      update((p) => setAllSlideDurations(p, duration), "all-slide-durations"),
+    // 秒数は選択肢から選ぶため、続けて変えてもまとめず 1 回ずつ元に戻せるようにする
+    setSlideDuration: (slideId, duration) => update((p) => setSlideDuration(p, slideId, duration)),
+    setAllSlideDurations: (duration) => update((p) => setAllSlideDurations(p, duration)),
     setSlideFit: (slideId, fit) => update((p) => setSlideFit(p, slideId, fit)),
     setSlideMotion: (slideId, motion) => update((p) => setSlideMotion(p, slideId, motion)),
     setAllSlideMotions: (motion) => update((p) => setAllSlideMotions(p, motion)),
