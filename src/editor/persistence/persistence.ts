@@ -1,6 +1,5 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import { removeSlide } from "../../project/operations.ts";
 import type { Project } from "../../project/types.ts";
 import { decodePhotos, type PhotoSource } from "../photoDecoder.ts";
 import { projectStore, type ProjectStore } from "../projectStore.ts";
@@ -22,6 +21,11 @@ export type PersistenceStatus =
 const persistenceStore = createStore<{ status: PersistenceStatus; notice: string | null }>()(
   () => ({ status: "starting", notice: null }),
 );
+
+/** 前回のプロジェクトを復元している最中か。そのあいだは編集できないようにする */
+export function isRestoring(): boolean {
+  return persistenceStore.getState().status === "restoring";
+}
 
 export function usePersistenceStatus(): PersistenceStatus {
   return useStore(persistenceStore, (state) => state.status);
@@ -56,11 +60,15 @@ async function run() {
   }
 
   setStatus("restoring");
-  let saved: Project | null = null;
+  let saved: Project | null;
   try {
     saved = await restore(db);
   } catch {
-    // 保存データが壊れていても、編集は空のプロジェクトから始められるようにする
+    // 読み込みに失敗しても、編集は空のプロジェクトから始められるようにする。
+    // 保存データは残っているかもしれないので、何か編集するまでは上書きしない
+    persistenceStore.setState({ notice: "前回の作業を復元できませんでした" });
+    const state = projectStore.getState();
+    saved = isPristine(state) ? state.project : null;
   }
   setStatus("idle");
   startAutosave(db, saved);
@@ -79,39 +87,37 @@ async function restore(db: ProjectDatabase): Promise<Project | null> {
     return isPristine(state) ? state.project : null;
   }
 
-  // 元の画像データが残っていない写真は表示できないので外す
-  let restored = project;
-  for (const slide of project.slides) {
-    if (!stored.photos.has(slide.photoId)) restored = removeSlide(restored, slide.id);
+  const sources: PhotoSource[] = [];
+  const missing: string[] = [];
+  for (const photo of Object.values(project.photos)) {
+    const blob = stored.photos.get(photo.id);
+    if (blob) sources.push({ id: photo.id, name: photo.name, blob });
+    else missing.push(photo.name);
   }
-  const sources: PhotoSource[] = Object.values(restored.photos).map((photo) => ({
-    id: photo.id,
-    name: photo.name,
-    blob: stored.photos.get(photo.id)!,
-  }));
   const { decoded, failed } = await decodePhotos(sources);
 
-  // 復元を待つあいだに編集を始めていたら、そちらを優先する（保存先とは内容が違う）
+  // 復元中は編集できないようにしているが、念のため。編集を始めていたらそちらを優先する
   if (!isPristine(projectStore.getState())) {
     for (const { bitmap } of decoded) bitmap.close();
     return null;
   }
 
-  // デコードできなかった写真も、元の画像データとスライドは残す（一時的な失敗で消さないため）。
-  // 画面には余白の色で表示されるので、利用者が削除できる
-  if (failed.length > 0) {
+  // 表示できない写真（元の画像データがない・デコードできない）も、スライドは残す。
+  // 一時的な失敗で写真やテキストを失わないためで、画面には余白の色で表示される。利用者が削除できる
+  const unavailable = [...missing, ...failed];
+  if (unavailable.length > 0) {
     persistenceStore.setState({
-      notice: `${failed.length}枚の写真を復元できませんでした（${failed.join(", ")}）`,
+      notice: `${unavailable.length}枚の写真を復元できませんでした（${unavailable.join(", ")}）`,
     });
   }
   projectStore
     .getState()
     .loadProject(
-      restored,
+      project,
       new Map(decoded.map((d) => [d.photo.id, d.bitmap])),
       new Map(sources.map((source) => [source.id, source.blob])),
     );
-  return restored === project ? restored : null;
+  return project;
 }
 
 /**

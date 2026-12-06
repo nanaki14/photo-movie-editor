@@ -5,7 +5,7 @@ import { colors, space } from "../ui/tokens.stylex.ts";
 import { ExportButton } from "./export/ExportButton.tsx";
 import { HistoryControls } from "./history/HistoryControls.tsx";
 import { useHistoryShortcuts } from "./history/useHistoryShortcuts.ts";
-import { startPersistence } from "./persistence/persistence.ts";
+import { isRestoring, startPersistence, usePersistenceStatus } from "./persistence/persistence.ts";
 import { SaveStatus } from "./persistence/SaveStatus.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
 import { PlaybackControls } from "./preview/PlaybackControls.tsx";
@@ -20,11 +20,14 @@ export function Editor() {
   const [isDragging, setIsDragging] = useState(false);
   useHistoryShortcuts();
   useEffect(() => startPersistence(), []);
+  // 復元中に編集すると、復元をやめて保存データを上書きすることになるため、操作を止める
+  const restoring = usePersistenceStatus() === "restoring";
   const isEmpty = useProjectStore(
     (state) => state.project.slides.length === 0 && state.project.texts.length === 0,
   );
 
   const importFiles = async (files: File[]) => {
+    if (isRestoring()) return;
     setNotice(null);
     setImportingCount((count) => count + files.length);
     try {
@@ -63,28 +66,30 @@ export function Editor() {
         <h1 {...stylex.props(styles.title)}>Photo Movie Editor</h1>
         <div {...stylex.props(styles.headerActions)}>
           <SaveStatus />
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => projectStore.getState().resetProject()}
-            disabled={isEmpty}
-            title="空のプロジェクトから作り直します（元に戻せます）"
-          >
-            新規作成
-          </Button>
-          <HistoryControls />
-          <ExportButton />
+          <div inert={restoring} {...stylex.props(styles.headerActions)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => projectStore.getState().resetProject()}
+              disabled={isEmpty}
+              title="空のプロジェクトから作り直します（元に戻せます）"
+            >
+              新規作成
+            </Button>
+            <HistoryControls />
+            <ExportButton />
+          </div>
         </div>
       </header>
 
-      <main {...stylex.props(styles.preview)}>
+      <main inert={restoring} {...stylex.props(styles.preview)}>
         <PreviewCanvas />
         <PlaybackControls />
       </main>
 
-      <Inspector />
+      <Inspector inert={restoring} />
 
-      <section aria-label="写真" {...stylex.props(styles.timeline)}>
+      <section aria-label="写真" inert={restoring} {...stylex.props(styles.timeline)}>
         <div {...stylex.props(styles.timelineHeader)}>
           <PhotoImportButton onFiles={(files) => void importFiles(files)} />
           <span role="status" {...stylex.props(styles.hint)}>
