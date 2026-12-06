@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SLIDE_DURATION } from "./constants.ts";
-import { addPhotos, createProject, removeSlide } from "./operations.ts";
+import {
+  addPhotos,
+  createProject,
+  moveSlide,
+  removeSlide,
+  setAllSlideDurations,
+  setAspectRatio,
+  setBackgroundColor,
+  setSlideDuration,
+  setSlideFit,
+} from "./operations.ts";
 import type { Photo } from "./types.ts";
 
 const photo = (id: string): Photo => ({ id, name: `${id}.jpg`, width: 100, height: 100 });
@@ -39,5 +49,77 @@ describe("removeSlide", () => {
   it("存在しない ID なら同じオブジェクトを返す", () => {
     const project = addPhotos(createProject(), [photo("p1")], sequentialIds());
     expect(removeSlide(project, "missing")).toBe(project);
+  });
+});
+
+const threeSlides = () =>
+  addPhotos(createProject(), [photo("p1"), photo("p2"), photo("p3")], sequentialIds());
+const slideIds = (project: ReturnType<typeof createProject>) => project.slides.map((s) => s.id);
+
+describe("moveSlide", () => {
+  it("指定した位置へ移動する", () => {
+    expect(slideIds(moveSlide(threeSlides(), "slide-0", 2))).toEqual([
+      "slide-1",
+      "slide-2",
+      "slide-0",
+    ]);
+    expect(slideIds(moveSlide(threeSlides(), "slide-2", 0))).toEqual([
+      "slide-2",
+      "slide-0",
+      "slide-1",
+    ]);
+  });
+
+  it("範囲外の位置は先頭・末尾に丸める", () => {
+    expect(slideIds(moveSlide(threeSlides(), "slide-1", 99))).toEqual([
+      "slide-0",
+      "slide-2",
+      "slide-1",
+    ]);
+    expect(slideIds(moveSlide(threeSlides(), "slide-1", -5))).toEqual([
+      "slide-1",
+      "slide-0",
+      "slide-2",
+    ]);
+  });
+
+  it("位置が変わらない・ID が存在しないなら同じオブジェクトを返す", () => {
+    const project = threeSlides();
+    expect(moveSlide(project, "slide-1", 1)).toBe(project);
+    expect(moveSlide(project, "missing", 0)).toBe(project);
+  });
+});
+
+describe("setSlideDuration / setAllSlideDurations", () => {
+  it("1 枚の秒数を、許容範囲に丸めて変える", () => {
+    const project = setSlideDuration(threeSlides(), "slide-1", 5);
+    expect(project.slides.map((s) => s.duration)).toEqual([1.5, 2, 1.5]);
+  });
+
+  it("全スライドの秒数をそろえる", () => {
+    const project = setAllSlideDurations(threeSlides(), 1.04);
+    expect(project.slides.map((s) => s.duration)).toEqual([1, 1, 1]);
+  });
+
+  it("値が変わらなければ同じオブジェクトを返す", () => {
+    const project = threeSlides();
+    expect(setSlideDuration(project, "slide-0", 1.5)).toBe(project);
+  });
+});
+
+describe("setSlideFit / setAspectRatio / setBackgroundColor", () => {
+  it("収め方を変える", () => {
+    const project = setSlideFit(threeSlides(), "slide-2", "contain");
+    expect(project.slides.map((s) => s.fit)).toEqual(["cover", "cover", "contain"]);
+  });
+
+  it("縦横比を変える", () => {
+    expect(setAspectRatio(createProject(), "16:9").aspectRatio).toBe("16:9");
+  });
+
+  it("余白の色は #rrggbb のみ受け付け、小文字にそろえる", () => {
+    const project = createProject();
+    expect(setBackgroundColor(project, "#FFAA00").backgroundColor).toBe("#ffaa00");
+    expect(setBackgroundColor(project, "red")).toBe(project);
   });
 });

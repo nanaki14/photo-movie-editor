@@ -1,5 +1,6 @@
 import { DEFAULT_FPS, DEFAULT_SLIDE_DURATION } from "./constants.ts";
-import type { Photo, Project, Slide } from "./types.ts";
+import { clampSlideDuration } from "./timeline.ts";
+import type { AspectRatio, FitMode, Photo, Project, Slide } from "./types.ts";
 
 export function createProject(): Project {
   return {
@@ -39,6 +40,65 @@ export function removeSlide(project: Project, slideId: string): Project {
   const slides = project.slides.filter((slide) => slide.id !== slideId);
   if (slides.length === project.slides.length) return project;
   return { ...project, slides, photos: pickReferencedPhotos(project.photos, slides) };
+}
+
+/** スライドを `toIndex` の位置へ移動する。範囲外の位置は先頭・末尾に丸める */
+export function moveSlide(project: Project, slideId: string, toIndex: number): Project {
+  const fromIndex = project.slides.findIndex((slide) => slide.id === slideId);
+  if (fromIndex < 0) return project;
+
+  const target = Math.min(Math.max(0, Math.trunc(toIndex)), project.slides.length - 1);
+  if (target === fromIndex) return project;
+
+  const slides = [...project.slides];
+  const [moved] = slides.splice(fromIndex, 1);
+  slides.splice(target, 0, moved!);
+  return { ...project, slides };
+}
+
+/** スライドの表示秒数を変える。許容範囲に丸める */
+export function setSlideDuration(project: Project, slideId: string, duration: number): Project {
+  return updateSlide(project, slideId, { duration: clampSlideDuration(duration) });
+}
+
+/** すべてのスライドの表示秒数をそろえる */
+export function setAllSlideDurations(project: Project, duration: number): Project {
+  const clamped = clampSlideDuration(duration);
+  return {
+    ...project,
+    slides: project.slides.map((slide) => ({ ...slide, duration: clamped })),
+  };
+}
+
+export function setSlideFit(project: Project, slideId: string, fit: FitMode): Project {
+  return updateSlide(project, slideId, { fit });
+}
+
+export function setAspectRatio(project: Project, aspectRatio: AspectRatio): Project {
+  return project.aspectRatio === aspectRatio ? project : { ...project, aspectRatio };
+}
+
+/** 余白の色を変える。#rrggbb 以外は無視する */
+export function setBackgroundColor(project: Project, color: string): Project {
+  if (!/^#[0-9a-f]{6}$/i.test(color) || color === project.backgroundColor) return project;
+  return { ...project, backgroundColor: color.toLowerCase() };
+}
+
+function updateSlide(
+  project: Project,
+  slideId: string,
+  patch: Partial<Omit<Slide, "id">>,
+): Project {
+  let changed = false;
+  const slides = project.slides.map((slide) => {
+    if (slide.id !== slideId) return slide;
+    const next = { ...slide, ...patch };
+    changed = (Object.keys(patch) as (keyof typeof patch)[]).some(
+      (key) => slide[key] !== next[key],
+    );
+    return next;
+  });
+  return changed ? { ...project, slides } : project;
 }
 
 function pickReferencedPhotos(

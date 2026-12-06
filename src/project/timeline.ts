@@ -34,6 +34,11 @@ export function getSlideAt(slides: readonly Slide[], time: number): SlideAtTime 
   return { index, slide, localTime: slide.duration };
 }
 
+/** `index` 番目のスライドが始まる時刻（秒） */
+export function getSlideStartTime(slides: readonly Slide[], index: number): number {
+  return getTotalDuration(slides.slice(0, Math.max(0, index)));
+}
+
 /** 表示秒数を許容範囲に収め、0.1 秒単位に丸める */
 export function clampSlideDuration(duration: number): number {
   const clamped = Math.min(MAX_SLIDE_DURATION, Math.max(MIN_SLIDE_DURATION, duration));

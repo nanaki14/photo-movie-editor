@@ -5,6 +5,7 @@ import {
   getFrameCount,
   getFrameSampleTime,
   getSlideAt,
+  getSlideStartTime,
   getTotalDuration,
   MAX_PLAYBACK_STEP,
 } from "./timeline.ts";
@@ -102,5 +103,12 @@ describe("getFrameSampleTime", () => {
     expect(indexes.filter((i) => i === 0)).toHaveLength(36);
     expect(indexes.filter((i) => i === 1)).toHaveLength(39);
     expect(indexes.filter((i) => i === 2)).toHaveLength(33);
+  });
+});
+
+describe("getSlideStartTime", () => {
+  it("そのスライドより前の秒数の合計を返す", () => {
+    expect(getSlideStartTime(slides, 0)).toBe(0);
+    expect(getSlideStartTime(slides, 2)).toBe(2.5);
   });
 });
