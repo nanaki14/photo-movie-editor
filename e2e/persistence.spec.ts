@@ -60,3 +60,63 @@ test("新規作成は元に戻せ、保存されたあとは読み直しても�
   await expect(page.getByText("写真を追加するとここにプレビューが表示されます")).toBeVisible();
   await expect(timeline.getByRole("listitem")).toHaveCount(0);
 });
+
+test("復元を待つあいだに写真を追加したら、そちらを優先して保存する", async ({ page }) => {
+  const [red, blue] = await createImages(page, [
+    { name: "red.png", width: 300, height: 300, fill: "#ff0000" },
+    { name: "blue.png", width: 300, height: 300, fill: "#0000ff" },
+  ]);
+  await page.getByLabel("写真ファイル").setInputFiles([red!]);
+  await expect(page.getByText("ブラウザに保存しました")).toBeVisible();
+
+  // 読み直したあとの最初のデコード（＝復元）だけを遅らせる
+  await page.addInitScript(() => {
+    const original = globalThis.createImageBitmap;
+    let first = true;
+    globalThis.createImageBitmap = (async (...args: Parameters<typeof original>) => {
+      if (first) {
+        first = false;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+      return original(...args);
+    }) as typeof original;
+  });
+  await page.reload();
+  await expect(page.getByText("前回の作業を復元しています…")).toBeVisible();
+  await page.getByLabel("写真ファイル").setInputFiles([blue!]);
+
+  const timeline = page.getByRole("list", { name: "タイムライン" });
+  await expect(timeline.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByText("ブラウザに保存しました")).toBeVisible();
+
+  await page.reload();
+  await expect(timeline.getByRole("listitem")).toHaveCount(1);
+  await expectPixel(page, page.getByLabel("プレビュー"), { x: 0.5, y: 0.5 }, [0, 0, 255]);
+});
+
+test("復元で写真をデコードできなくても、写真のデータは消さない", async ({ page }) => {
+  const files = await createImages(page, [
+    { name: "red.png", width: 300, height: 300, fill: "#ff0000" },
+  ]);
+  await page.getByLabel("写真ファイル").setInputFiles(files);
+  await expect(page.getByText("ブラウザに保存しました")).toBeVisible();
+
+  // 次の読み直しでだけ、デコードに失敗させる
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("decode-failed")) return;
+    sessionStorage.setItem("decode-failed", "1");
+    globalThis.createImageBitmap = () => Promise.reject(new Error("decode failed"));
+  });
+  await page.reload();
+  await expect(page.getByText(/1枚の写真を復元できませんでした/)).toBeVisible();
+  const timeline = page.getByRole("list", { name: "タイムライン" });
+  await expect(timeline.getByRole("listitem")).toHaveCount(1);
+
+  // ほかの編集で保存し直しても、写真のデータは残る
+  await page.getByRole("radio", { name: "1:1" }).check();
+  await expect(page.getByText("ブラウザに保存しました")).toBeVisible();
+
+  await page.reload();
+  await expect(timeline.getByRole("listitem")).toHaveCount(1);
+  await expectPixel(page, page.getByLabel("プレビュー"), { x: 0.5, y: 0.5 }, RED);
+});

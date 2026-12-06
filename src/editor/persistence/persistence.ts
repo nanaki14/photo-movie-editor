@@ -19,12 +19,17 @@ export type PersistenceStatus =
   | "unavailable"
   | "error";
 
-const persistenceStore = createStore<{ status: PersistenceStatus }>()(() => ({
-  status: "starting",
-}));
+const persistenceStore = createStore<{ status: PersistenceStatus; notice: string | null }>()(
+  () => ({ status: "starting", notice: null }),
+);
 
 export function usePersistenceStatus(): PersistenceStatus {
   return useStore(persistenceStore, (state) => state.status);
+}
+
+/** 復元で気づいたこと（読めなかった写真など）。なければ null */
+export function usePersistenceNotice(): string | null {
+  return useStore(persistenceStore, (state) => state.notice);
 }
 
 const setStatus = (status: PersistenceStatus) => persistenceStore.setState({ status });
@@ -51,50 +56,70 @@ async function run() {
   }
 
   setStatus("restoring");
+  let saved: Project | null = null;
   try {
-    await restore(db);
+    saved = await restore(db);
   } catch {
     // 保存データが壊れていても、編集は空のプロジェクトから始められるようにする
   }
   setStatus("idle");
-  startAutosave(db);
+  startAutosave(db, saved);
 }
 
-async function restore(db: ProjectDatabase) {
+/**
+ * 保存したプロジェクトを復元する。
+ * 戻り値は、保存先の内容と同じだと分かっているプロジェクト（自動保存の基準）。分からなければ null。
+ */
+async function restore(db: ProjectDatabase): Promise<Project | null> {
   const stored = await db.load();
   const project = stored ? parseSavedProject(stored.project) : null;
-  if (!stored || !project || isEmpty(project)) return;
-
-  const sources: PhotoSource[] = [];
-  for (const photo of Object.values(project.photos)) {
-    const blob = stored.photos.get(photo.id);
-    if (blob) sources.push({ id: photo.id, name: photo.name, blob });
-  }
-  const { decoded } = await decodePhotos(sources);
-
-  // 復元を待つあいだに編集を始めていたら、そちらを優先する
-  if (!isPristine(projectStore.getState())) {
-    for (const { bitmap } of decoded) bitmap.close();
-    return;
+  if (!stored || !project || isEmpty(project)) {
+    // 保存したものがない。何も編集していなければ、保存し直す必要はない
+    const state = projectStore.getState();
+    return isPristine(state) ? state.project : null;
   }
 
-  // 読めなかった写真のスライドは外す
-  const decodedIds = new Set(decoded.map((d) => d.photo.id));
+  // 元の画像データが残っていない写真は表示できないので外す
   let restored = project;
   for (const slide of project.slides) {
-    if (!decodedIds.has(slide.photoId)) restored = removeSlide(restored, slide.id);
+    if (!stored.photos.has(slide.photoId)) restored = removeSlide(restored, slide.id);
+  }
+  const sources: PhotoSource[] = Object.values(restored.photos).map((photo) => ({
+    id: photo.id,
+    name: photo.name,
+    blob: stored.photos.get(photo.id)!,
+  }));
+  const { decoded, failed } = await decodePhotos(sources);
+
+  // 復元を待つあいだに編集を始めていたら、そちらを優先する（保存先とは内容が違う）
+  if (!isPristine(projectStore.getState())) {
+    for (const { bitmap } of decoded) bitmap.close();
+    return null;
+  }
+
+  // デコードできなかった写真も、元の画像データとスライドは残す（一時的な失敗で消さないため）。
+  // 画面には余白の色で表示されるので、利用者が削除できる
+  if (failed.length > 0) {
+    persistenceStore.setState({
+      notice: `${failed.length}枚の写真を復元できませんでした（${failed.join(", ")}）`,
+    });
   }
   projectStore
     .getState()
     .loadProject(
       restored,
       new Map(decoded.map((d) => [d.photo.id, d.bitmap])),
-      new Map(decoded.map((d) => [d.photo.id, d.source])),
+      new Map(sources.map((source) => [source.id, source.blob])),
     );
+  return restored === project ? restored : null;
 }
 
-function startAutosave(db: ProjectDatabase) {
-  let lastSaved = projectStore.getState().project;
+/**
+ * 変更を自動で保存する。
+ * `saved` は保存先と同じ内容のプロジェクト。今のプロジェクトと違えば（null も含む）、すぐに保存する。
+ */
+function startAutosave(db: ProjectDatabase, saved: Project | null) {
+  let lastSaved = saved;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let saving = false;
   let pending = false;
@@ -107,14 +132,19 @@ function startAutosave(db: ProjectDatabase) {
       return;
     }
     const { project, sources } = projectStore.getState();
-    if (project === lastSaved) return;
+    if (project === lastSaved) {
+      // 保存を待つあいだに元に戻して、保存したときと同じになった
+      setStatus("saved");
+      return;
+    }
 
     saving = true;
     setStatus("saving");
     try {
       await db.save(toSavedProject(project), sources);
       lastSaved = project;
-      setStatus("saved");
+      // 保存中にさらに変更があれば、その保存が終わるまで「保存中」のままにする
+      if (timer === undefined && !pending) setStatus("saved");
     } catch {
       // 容量不足などで保存できなくても、編集は続けられるようにする
       setStatus("error");
@@ -134,14 +164,16 @@ function startAutosave(db: ProjectDatabase) {
     timer = setTimeout(() => void flush(), SAVE_DELAY_MS);
   };
 
-  projectStore.subscribe((state) => {
-    if (state.project !== lastSaved) schedule();
+  projectStore.subscribe((state, previous) => {
+    if (state.project !== previous.project) schedule();
   });
   // タブを閉じる・切り替えるときは待たずに保存を始める
   window.addEventListener("pagehide", () => void flush());
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") void flush();
   });
+
+  if (projectStore.getState().project !== lastSaved) schedule();
 }
 
 function isEmpty(project: Project): boolean {

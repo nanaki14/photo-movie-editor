@@ -1,6 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { colors } from "../../ui/tokens.stylex.ts";
-import { usePersistenceStatus, type PersistenceStatus } from "./persistence.ts";
+import {
+  usePersistenceNotice,
+  usePersistenceStatus,
+  type PersistenceStatus,
+} from "./persistence.ts";
 
 const MESSAGES: Readonly<Record<PersistenceStatus, string>> = {
   starting: "",
@@ -15,12 +19,20 @@ const MESSAGES: Readonly<Record<PersistenceStatus, string>> = {
 /** 自動保存の状態 */
 export function SaveStatus() {
   const status = usePersistenceStatus();
+  const notice = usePersistenceNotice();
   const isProblem = status === "unavailable" || status === "error";
 
   return (
-    <span role="status" {...stylex.props(styles.root, isProblem && styles.problem)}>
-      {MESSAGES[status]}
-    </span>
+    <>
+      {notice && (
+        <span role="alert" {...stylex.props(styles.root, styles.problem)}>
+          {notice}
+        </span>
+      )}
+      <span role="status" {...stylex.props(styles.root, isProblem && styles.problem)}>
+        {MESSAGES[status]}
+      </span>
+    </>
   );
 }
 
