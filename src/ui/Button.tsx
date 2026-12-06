@@ -4,10 +4,22 @@ import { colors, radius, space } from "./tokens.stylex.ts";
 
 type ButtonProps = Omit<ComponentProps<"button">, "className" | "style"> & {
   variant?: "primary" | "secondary" | "ghost";
+  size?: "md" | "sm";
 };
 
-export function Button({ variant = "secondary", type = "button", ...props }: ButtonProps) {
-  return <button type={type} {...props} {...stylex.props(styles.base, styles[variant])} />;
+export function Button({
+  variant = "secondary",
+  size = "md",
+  type = "button",
+  ...props
+}: ButtonProps) {
+  return (
+    <button
+      type={type}
+      {...props}
+      {...stylex.props(styles.base, styles[variant], size === "sm" && styles.small)}
+    />
+  );
 }
 
 const styles = stylex.create({
@@ -34,6 +46,11 @@ const styles = stylex.create({
     },
     transitionProperty: "background-color, border-color",
     transitionDuration: "120ms",
+  },
+  small: {
+    minHeight: 24,
+    paddingInline: space.xs,
+    fontSize: 12,
   },
   primary: {
     backgroundColor: {

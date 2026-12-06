@@ -1,0 +1,26 @@
+import * as stylex from "@stylexjs/stylex";
+import { colors } from "../../ui/tokens.stylex.ts";
+import { ProjectSettings } from "./ProjectSettings.tsx";
+import { SlideSettings } from "./SlideSettings.tsx";
+
+/** 右側の設定パネル */
+export function Inspector() {
+  return (
+    <aside aria-label="設定" {...stylex.props(styles.root)}>
+      <ProjectSettings />
+      <SlideSettings />
+    </aside>
+  );
+}
+
+const styles = stylex.create({
+  root: {
+    gridArea: "inspector",
+    minHeight: 0,
+    overflowY: "auto",
+    borderLeftWidth: 1,
+    borderLeftStyle: "solid",
+    borderLeftColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+});
