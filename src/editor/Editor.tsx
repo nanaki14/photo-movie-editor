@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useState, type DragEvent } from "react";
 import { colors, space } from "../ui/tokens.stylex.ts";
 import { ExportButton } from "./export/ExportButton.tsx";
+import { Inspector } from "./inspector/Inspector.tsx";
 import { PlaybackControls } from "./preview/PlaybackControls.tsx";
 import { PreviewCanvas } from "./preview/PreviewCanvas.tsx";
 import { projectStore } from "./projectStore.ts";
@@ -58,6 +59,8 @@ export function Editor() {
         <PlaybackControls />
       </main>
 
+      <Inspector />
+
       <section aria-label="写真" {...stylex.props(styles.timeline)}>
         <div {...stylex.props(styles.timelineHeader)}>
           <PhotoImportButton onFiles={(files) => void importFiles(files)} />
@@ -81,6 +84,8 @@ export function Editor() {
 const styles = stylex.create({
   root: {
     display: "grid",
+    gridTemplateAreas: '"header header" "preview inspector" "timeline timeline"',
+    gridTemplateColumns: "minmax(0, 1fr) 280px",
     gridTemplateRows: "auto minmax(0, 1fr) auto",
     height: "100%",
     outlineOffset: -4,
@@ -91,6 +96,7 @@ const styles = stylex.create({
     outlineColor: colors.accent,
   },
   header: {
+    gridArea: "header",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
@@ -106,6 +112,7 @@ const styles = stylex.create({
     fontWeight: 700,
   },
   preview: {
+    gridArea: "preview",
     display: "grid",
     gridTemplateRows: "minmax(0, 1fr) auto",
     minHeight: 0,
@@ -113,6 +120,8 @@ const styles = stylex.create({
     paddingInline: space.lg,
   },
   timeline: {
+    gridArea: "timeline",
+    minWidth: 0,
     display: "grid",
     gap: space.md,
     padding: space.lg,

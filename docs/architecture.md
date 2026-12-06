@@ -42,9 +42,10 @@ src/
 │   ├── projectStore.ts     #   編集中のプロジェクトのストア（zustand）
 │   ├── photoDecoder.ts     #   画像ファイル → ImageBitmap
 │   ├── export/             #   書き出しボタンと進捗ダイアログ
+│   ├── inspector/          #   右側の設定パネル（動画全体・選択中の写真）
 │   ├── preview/            #   プレビュー canvas と描画ループ、再生状態、再生コントロール
-│   └── timeline/           #   写真の追加、スライド一覧
-└── ui/                     # ドメインを知らない汎用 UI 部品と StyleX のデザイントークン
+│   └── timeline/           #   写真の追加、スライド一覧（選択・並べ替え・削除）
+└── ui/                     # ドメインを知らない汎用 UI 部品（Button、RangeField など）と StyleX のデザイントークン
 e2e/                        # Playwright の E2E テスト
 ```
 

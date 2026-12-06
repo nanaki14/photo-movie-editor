@@ -1,19 +1,38 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import { addPhotos, createProject, removeSlide } from "../project/operations.ts";
-import type { Project } from "../project/types.ts";
+import {
+  addPhotos,
+  createProject,
+  moveSlide,
+  removeSlide,
+  setAllSlideDurations,
+  setAspectRatio,
+  setBackgroundColor,
+  setSlideDuration,
+  setSlideFit,
+} from "../project/operations.ts";
+import type { AspectRatio, FitMode, Project } from "../project/types.ts";
 import { decodePhotoFiles } from "./photoDecoder.ts";
 
 interface ProjectState {
   project: Project;
   /** photoId → デコード済みの画素データ */
   bitmaps: ReadonlyMap<string, ImageBitmap>;
+  /** タイムラインで選択中のスライド */
+  selectedSlideId: string | null;
 }
 
 interface ProjectActions {
   /** 画像ファイルを読み込んで末尾に追加する。読み込めなかったファイル名を返す */
   importPhotos: (files: readonly File[]) => Promise<{ failed: string[] }>;
   removeSlide: (slideId: string) => void;
+  selectSlide: (slideId: string | null) => void;
+  moveSlide: (slideId: string, toIndex: number) => void;
+  setSlideDuration: (slideId: string, duration: number) => void;
+  setAllSlideDurations: (duration: number) => void;
+  setSlideFit: (slideId: string, fit: FitMode) => void;
+  setAspectRatio: (aspectRatio: AspectRatio) => void;
+  setBackgroundColor: (color: string) => void;
 }
 
 export type ProjectStore = ProjectState & ProjectActions;
@@ -25,6 +44,7 @@ export type ProjectStore = ProjectState & ProjectActions;
 export const projectStore = createStore<ProjectStore>()((set, get) => ({
   project: createProject(),
   bitmaps: new Map(),
+  selectedSlideId: null,
 
   importPhotos: async (files) => {
     const { decoded, failed } = await decodePhotoFiles(files);
@@ -47,9 +67,33 @@ export const projectStore = createStore<ProjectStore>()((set, get) => ({
     const { project, bitmaps } = get();
     const next = removeSlide(project, slideId);
     if (next === project) return;
-    set({ project: next, bitmaps: releaseUnusedBitmaps(bitmaps, next) });
+    set((state) => ({
+      project: next,
+      bitmaps: releaseUnusedBitmaps(bitmaps, next),
+      selectedSlideId: state.selectedSlideId === slideId ? null : state.selectedSlideId,
+    }));
   },
+
+  selectSlide: (slideId) => set({ selectedSlideId: slideId }),
+  moveSlide: (slideId, toIndex) => updateProject(set, (p) => moveSlide(p, slideId, toIndex)),
+  setSlideDuration: (slideId, duration) =>
+    updateProject(set, (p) => setSlideDuration(p, slideId, duration)),
+  setAllSlideDurations: (duration) => updateProject(set, (p) => setAllSlideDurations(p, duration)),
+  setSlideFit: (slideId, fit) => updateProject(set, (p) => setSlideFit(p, slideId, fit)),
+  setAspectRatio: (aspectRatio) => updateProject(set, (p) => setAspectRatio(p, aspectRatio)),
+  setBackgroundColor: (color) => updateProject(set, (p) => setBackgroundColor(p, color)),
 }));
+
+/** プロジェクトを純粋関数で更新する。変化がなければストアを更新しない */
+function updateProject(
+  set: (partial: (state: ProjectStore) => Partial<ProjectStore>) => void,
+  update: (project: Project) => Project,
+) {
+  set((state) => {
+    const next = update(state.project);
+    return next === state.project ? state : { project: next };
+  });
+}
 
 export function useProjectStore<T>(selector: (state: ProjectStore) => T): T {
   return useStore(projectStore, selector);
