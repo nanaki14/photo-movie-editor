@@ -35,7 +35,7 @@ src/
 │   ├── FrameRenderer.ts
 │   ├── TextLayer.ts        #   テキストを Canvas 2D で画像にし、テクスチャとして持つ
 │   ├── textLayout.ts       #   テキストの配置・書体の計算
-│   ├── layout.ts           #   cover / contain の配置計算
+│   ├── layout.ts           #   cover / contain の配置計算、ズームの拡大率
 │   ├── gl.ts               #   WebGL のヘルパー
 │   └── shaders/            #   GLSL（`?raw` で読み込む）
 ├── export/                 # フレームを動画にエンコードする層。React に依存しない
@@ -97,6 +97,12 @@ app → editor → export → renderer → project
 ### 描画・書き出し層は React から切り離す
 
 `src/renderer/` と `src/export/` はプレーンな TypeScript にする。React 側は canvas の生成・破棄と、再生位置などの状態を渡すだけにする。編集操作のたびに React の再レンダリングで描画ループを作り直さないためと、書き出しを Web Worker に移せる余地を残すためである。
+
+### 写真の動き（ズーム）
+
+- スライドごとに `motion`（なし・ズームイン・ズームアウト）を持つ。新しく追加した写真は「なし」。
+- 拡大率はスライドの進み具合（`localTime / duration`）だけから決め（1.0〜1.1 倍、`src/renderer/layout.ts`）、時計は読まない。プレビューと書き出しで同じ動きになる。
+- cover / contain で決めた配置を、出力枠の中央を中心に拡大する。contain では余白が狭まっていく。
 
 ### 元に戻す・やり直す
 

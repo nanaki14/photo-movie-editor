@@ -16,6 +16,9 @@ export interface Photo {
   height: number;
 }
 
+/** 写真を表示しているあいだの動き。ゆっくり拡大・縮小する（Ken Burns 風） */
+export type SlideMotion = "none" | "zoomIn" | "zoomOut";
+
 /** タイムライン上の 1 枚分の表示区間 */
 export interface Slide {
   id: string;
@@ -23,6 +26,7 @@ export interface Slide {
   /** 表示秒数。MIN_SLIDE_DURATION〜MAX_SLIDE_DURATION の範囲 */
   duration: number;
   fit: FitMode;
+  motion: SlideMotion;
 }
 
 /**

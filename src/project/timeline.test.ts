@@ -17,6 +17,7 @@ const slide = (id: string, duration: number): Slide => ({
   photoId: `photo-${id}`,
   duration,
   fit: "cover",
+  motion: "none",
 });
 
 const slides = [slide("a", 1), slide("b", 1.5), slide("c", 2)];

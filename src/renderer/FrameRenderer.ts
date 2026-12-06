@@ -2,7 +2,7 @@ import { getVisibleTexts } from "../project/texts.ts";
 import { getFrameIndex, getSlideAt } from "../project/timeline.ts";
 import type { Project } from "../project/types.ts";
 import { createProgram, getUniformLocation, parseHexColor } from "./gl.ts";
-import { computeFitRect } from "./layout.ts";
+import { computeFitRect, getMotionScale, scaleRectFromCenter } from "./layout.ts";
 import fragmentSource from "./shaders/composite.frag.glsl?raw";
 import vertexSource from "./shaders/fullscreen.vert.glsl?raw";
 import { TextLayer } from "./TextLayer.ts";
@@ -103,7 +103,12 @@ export class FrameRenderer {
     const source = photo ? sources.get(photo.id) : undefined;
 
     if (current && photo && source) {
-      const rect = computeFitRect(photo, { width, height }, current.slide.fit);
+      const { slide, localTime } = current;
+      const progress = slide.duration > 0 ? localTime / slide.duration : 0;
+      const rect = scaleRectFromCenter(
+        computeFitRect(photo, { width, height }, slide.fit),
+        getMotionScale(slide.motion, progress),
+      );
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.#getTexture(photo.id, source));
       gl.uniform1i(this.#uniforms.photo, 0);

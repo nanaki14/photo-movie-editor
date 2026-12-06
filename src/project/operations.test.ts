@@ -9,7 +9,9 @@ import {
   setAspectRatio,
   setBackgroundColor,
   setSlideDuration,
+  setAllSlideMotions,
   setSlideFit,
+  setSlideMotion,
 } from "./operations.ts";
 import type { Photo } from "./types.ts";
 
@@ -26,8 +28,20 @@ describe("addPhotos", () => {
 
     expect(Object.keys(project.photos)).toEqual(["p1", "p2"]);
     expect(project.slides).toEqual([
-      { id: "slide-0", photoId: "p1", duration: DEFAULT_SLIDE_DURATION, fit: "cover" },
-      { id: "slide-1", photoId: "p2", duration: DEFAULT_SLIDE_DURATION, fit: "cover" },
+      {
+        id: "slide-0",
+        photoId: "p1",
+        duration: DEFAULT_SLIDE_DURATION,
+        fit: "cover",
+        motion: "none",
+      },
+      {
+        id: "slide-1",
+        photoId: "p2",
+        duration: DEFAULT_SLIDE_DURATION,
+        fit: "cover",
+        motion: "none",
+      },
     ]);
   });
 
@@ -136,5 +150,21 @@ describe("変化のない操作", () => {
     expect(setBackgroundColor(project, "#000000")).toBe(project);
     const white = setBackgroundColor(project, "#ffffff");
     expect(setBackgroundColor(white, "#FFFFFF")).toBe(white);
+  });
+});
+
+describe("setSlideMotion / setAllSlideMotions", () => {
+  it("追加した写真は動きなしで始まる", () => {
+    expect(threeSlides().slides.map((s) => s.motion)).toEqual(["none", "none", "none"]);
+  });
+
+  it("1 枚ずつ、またはまとめて動きを変える", () => {
+    const project = setSlideMotion(threeSlides(), "slide-1", "zoomIn");
+    expect(project.slides.map((s) => s.motion)).toEqual(["none", "zoomIn", "none"]);
+
+    const all = setAllSlideMotions(project, "zoomOut");
+    expect(all.slides.map((s) => s.motion)).toEqual(["zoomOut", "zoomOut", "zoomOut"]);
+    expect(setAllSlideMotions(all, "zoomOut")).toBe(all);
+    expect(setSlideMotion(all, "slide-0", "zoomOut")).toBe(all);
   });
 });
