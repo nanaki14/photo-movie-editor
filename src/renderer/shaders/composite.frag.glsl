@@ -10,7 +10,7 @@ uniform bool u_hasPhoto;
 uniform vec4 u_photoRect;
 uniform vec3 u_background;
 
-// テキストを描いた画像（乗算済みアルファ）。出力枠と同じ大きさ
+// テキストを描いた画像（乗算済みアルファ）。出力枠と同じ大きさで、下の行から並ぶ
 uniform sampler2D u_text;
 uniform bool u_hasText;
 
@@ -102,7 +102,7 @@ void main() {
 
   // テキストには色味の調整と周辺減光をかけない。グレインは写真と同じようにかける
   if (u_hasText) {
-    vec4 text = texture(u_text, v_position);
+    vec4 text = texture(u_text, vec2(v_position.x, 1.0 - v_position.y));
     color = text.rgb + color * (1.0 - text.a);
   }
 
