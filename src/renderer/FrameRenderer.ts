@@ -82,16 +82,18 @@ export class FrameRenderer {
 
     this.#pruneTextures(project);
 
+    // テキストは自分のプログラムと描画先で描くため、合成の準備より先に済ませる
+    const textTexture = this.#textLayer.update(getVisibleTexts(project, time), width, height);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, width, height);
     gl.useProgram(this.#program);
     gl.bindVertexArray(this.#vao);
     gl.uniform3f(this.#uniforms.background, ...parseHexColor(project.backgroundColor));
     this.#setEffectUniforms(project, time, width, height);
 
-    // テキストの更新でもテクスチャを bind するため、写真とは別のユニットで扱う
-    gl.activeTexture(gl.TEXTURE1);
-    const textTexture = this.#textLayer.update(getVisibleTexts(project, time), width, height);
     if (textTexture) {
+      gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, textTexture);
       gl.uniform1i(this.#uniforms.text, 1);
       gl.uniform1i(this.#uniforms.hasText, 1);

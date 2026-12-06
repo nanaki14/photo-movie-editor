@@ -9,8 +9,14 @@ export const LINE_HEIGHT = 1.3;
 
 /** 縁取りの太さ・影のぼかしなど（文字の大きさに対する比率） */
 export const OUTLINE_WIDTH_RATIO = 0.12;
-export const SHADOW_BLUR_RATIO = 0.12;
+/** 影のガウスぼかしの標準偏差 */
+export const SHADOW_SIGMA_RATIO = 0.06;
+/** 影を文字から下にずらす量 */
 export const SHADOW_OFFSET_RATIO = 0.03;
+/** 影の不透明度（色は黒） */
+export const SHADOW_OPACITY = 0.6;
+/** 文字の形が、測った幅や行の高さからはみ出しうる量。縁取りの太さも含める */
+const GLYPH_OVERHANG_RATIO = 0.25;
 /** 出力枠の内側へずらすときに、縁取りや影が切れないよう空ける余白 */
 const EDGE_PADDING_RATIO = OUTLINE_WIDTH_RATIO + SHADOW_OFFSET_RATIO;
 
@@ -115,6 +121,48 @@ export function toTextBounds(
     height: layout.blockHeight / frame.height,
     extentWidth: layout.extentWidth / frame.width,
     extentHeight: layout.extentHeight / frame.height,
+  };
+}
+
+/** 影の大きさ（描画解像度のピクセル） */
+export function getShadowMetrics(fontPx: number): { sigma: number; offsetY: number } {
+  return { sigma: fontPx * SHADOW_SIGMA_RATIO, offsetY: fontPx * SHADOW_OFFSET_RATIO };
+}
+
+/** 描画解像度のピクセルで表した矩形。y は下から数える（WebGL の座標） */
+export interface PixelRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * テキストを描くときに処理する範囲。文字の形と、影があればそのぼかしとずれを含める。
+ * WebGL の scissor に渡すため、整数のピクセルにして出力枠で切り取り、y は下から数える。
+ */
+export function getTextPassRect(
+  layout: TextBlockLayout,
+  withShadow: boolean,
+  frame: { width: number; height: number },
+): PixelRect {
+  let margin = layout.fontPx * GLYPH_OVERHANG_RATIO;
+  if (withShadow) {
+    const { sigma, offsetY } = getShadowMetrics(layout.fontPx);
+    margin += 3 * sigma + offsetY;
+  }
+  const left = Math.max(0, Math.floor(layout.centerX - layout.blockWidth / 2 - margin));
+  const right = Math.min(frame.width, Math.ceil(layout.centerX + layout.blockWidth / 2 + margin));
+  const top = Math.max(0, Math.floor(layout.centerY - layout.blockHeight / 2 - margin));
+  const bottom = Math.min(
+    frame.height,
+    Math.ceil(layout.centerY + layout.blockHeight / 2 + margin),
+  );
+  return {
+    x: left,
+    y: frame.height - bottom,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - top),
   };
 }
 
