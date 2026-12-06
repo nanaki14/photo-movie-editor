@@ -18,6 +18,11 @@ describe("fitCanvasSize", () => {
     expect(size).toMatchObject({ bufferWidth: 540, bufferHeight: 960 });
   });
 
+  it("devicePixelRatio が 2 を超えても 2 倍までにする", () => {
+    const size = fitCanvasSize({ width: 1000, height: 480 }, portrait, 3);
+    expect(size).toMatchObject({ bufferWidth: 540, bufferHeight: 960 });
+  });
+
   it.each([
     { container: { width: 2000, height: 1500 }, dpr: 3 },
     { container: { width: 2000, height: 1920 }, dpr: 1 },

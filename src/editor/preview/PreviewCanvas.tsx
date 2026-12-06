@@ -9,7 +9,7 @@ import { projectStore, useProjectStore } from "../projectStore.ts";
 import { fitCanvasSize } from "./canvasSize.ts";
 import { playbackStore } from "./playbackStore.ts";
 import { PreviewErrorBoundary } from "./PreviewErrorBoundary.tsx";
-import { attachTextDrag } from "./textDrag.ts";
+import { attachTextDrag, NO_SNAP_GUIDES, type SnapGuides } from "./textDrag.ts";
 
 export function PreviewCanvas() {
   return (
@@ -38,6 +38,7 @@ function PreviewSurface() {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [contextLost, setContextLost] = useState(false);
+  const [guides, setGuides] = useState<SnapGuides>(NO_SNAP_GUIDES);
   const isEmpty = useProjectStore((state) => state.project.slides.length === 0);
 
   useEffect(() => {
@@ -69,7 +70,7 @@ function PreviewSurface() {
     });
     observer.observe(container);
 
-    const detachTextDrag = attachTextDrag(canvas, () => renderer?.getTextBounds() ?? []);
+    const detachTextDrag = attachTextDrag(canvas, () => renderer?.getTextBounds() ?? [], setGuides);
 
     const markDirty = () => {
       dirty = true;
@@ -136,7 +137,29 @@ function PreviewSurface() {
 
   return (
     <div ref={containerRef} {...stylex.props(styles.container)}>
-      <canvas ref={canvasRef} role="img" aria-label="プレビュー" {...stylex.props(styles.canvas)} />
+      {/* 補助線を canvas に重ねるため、canvas と同じ大きさの枠で包む */}
+      <div {...stylex.props(styles.stage)}>
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label="プレビュー"
+          {...stylex.props(styles.canvas)}
+        />
+        {guides.x !== null && (
+          <div
+            aria-hidden
+            data-snap-guide="vertical"
+            {...stylex.props(styles.guide, styles.verticalGuide(guides.x))}
+          />
+        )}
+        {guides.y !== null && (
+          <div
+            aria-hidden
+            data-snap-guide="horizontal"
+            {...stylex.props(styles.guide, styles.horizontalGuide(guides.y))}
+          />
+        )}
+      </div>
       {message && <p {...stylex.props(styles.message)}>{message}</p>}
     </div>
   );
@@ -151,6 +174,29 @@ const styles = stylex.create({
     minHeight: 0,
     overflow: "hidden",
   },
+  stage: {
+    position: "relative",
+  },
+  // 補助線はプレビューの上に重ねるだけで、書き出す動画には入らない
+  guide: {
+    position: "absolute",
+    backgroundColor: colors.accent,
+    pointerEvents: "none",
+  },
+  verticalGuide: (x: number) => ({
+    top: 0,
+    bottom: 0,
+    left: `${x * 100}%`,
+    width: 1,
+    transform: "translateX(-50%)",
+  }),
+  horizontalGuide: (y: number) => ({
+    top: `${y * 100}%`,
+    left: 0,
+    right: 0,
+    height: 1,
+    transform: "translateY(-50%)",
+  }),
   canvas: {
     display: "block",
     // テキストのドラッグ中に、タッチ操作でページがスクロールしないようにする

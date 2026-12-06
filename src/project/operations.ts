@@ -7,7 +7,7 @@ import {
   type EffectKey,
 } from "./effects.ts";
 import { createTextOverlay, sanitizeTextPatch, type TextOverlayFields } from "./texts.ts";
-import { clampSlideDuration } from "./timeline.ts";
+import { snapSlideDuration } from "./timeline.ts";
 import type {
   AspectRatio,
   Effects,
@@ -85,16 +85,16 @@ export function moveSlide(project: Project, slideId: string, toIndex: number): P
   return { ...project, slides };
 }
 
-/** スライドの表示秒数を変える。許容範囲に丸める */
+/** スライドの表示秒数を変える。選べる値のうち最も近いものに丸める */
 export function setSlideDuration(project: Project, slideId: string, duration: number): Project {
   if (!Number.isFinite(duration)) return project;
-  return updateSlide(project, slideId, { duration: clampSlideDuration(duration) });
+  return updateSlide(project, slideId, { duration: snapSlideDuration(duration) });
 }
 
 /** すべてのスライドの表示秒数をそろえる */
 export function setAllSlideDurations(project: Project, duration: number): Project {
   if (!Number.isFinite(duration)) return project;
-  const clamped = clampSlideDuration(duration);
+  const clamped = snapSlideDuration(duration);
   if (project.slides.every((slide) => slide.duration === clamped)) return project;
   return {
     ...project,

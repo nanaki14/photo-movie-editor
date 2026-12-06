@@ -1,7 +1,7 @@
 import type { AspectRatio, Size } from "./types.ts";
 
-export const MIN_SLIDE_DURATION = 1;
-export const MAX_SLIDE_DURATION = 2;
+/** 写真 1 枚の表示秒数として選べる値（短い順） */
+export const SLIDE_DURATION_OPTIONS = [1, 1.5, 2] as const;
 export const DEFAULT_SLIDE_DURATION = 1.5;
 export const DEFAULT_FPS = 30;
 

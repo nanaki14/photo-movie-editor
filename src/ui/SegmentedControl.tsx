@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
 import { colors, radius, space } from "./tokens.stylex.ts";
+import { breakpoints } from "./breakpoints.stylex.ts";
 
 interface SegmentedControlProps<T extends string> {
   label: string;
@@ -67,7 +68,10 @@ const styles = stylex.create({
     position: "relative",
     flexGrow: 1,
     flexBasis: 0,
-    paddingBlock: space.xs,
+    paddingBlock: {
+      default: space.xs,
+      [breakpoints.compact]: space.sm,
+    },
     borderRadius: radius.sm,
     color: colors.textMuted,
     fontSize: 12,

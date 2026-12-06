@@ -1,4 +1,8 @@
-import { getPhotoDecodeScale } from "../project/photo.ts";
+import {
+  COMPACT_MAX_PHOTO_SHORT_SIDE,
+  getPhotoDecodeScale,
+  MAX_PHOTO_SHORT_SIDE,
+} from "../project/photo.ts";
 import type { Photo } from "../project/types.ts";
 
 /** 同時にデコードするファイル数。大量の写真を一度に読み込んだときのメモリ使用量を抑える */
@@ -62,7 +66,7 @@ async function decodePhoto({ id, name, blob }: PhotoSource): Promise<DecodedPhot
   if (!blob.type.startsWith("image/")) throw new Error(`画像ではありません: ${name}`);
 
   let bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
-  const scale = getPhotoDecodeScale(bitmap);
+  const scale = getPhotoDecodeScale(bitmap, getMaxShortSide());
   if (scale < 1) {
     try {
       const resized = await createImageBitmap(bitmap, {
@@ -79,4 +83,13 @@ async function decodePhoto({ id, name, blob }: PhotoSource): Promise<DecodedPhot
   }
 
   return { photo: { id, name, width: bitmap.width, height: bitmap.height }, bitmap, source: blob };
+}
+
+/**
+ * 保持する写真の短辺の上限。タッチ操作が主の端末（スマホ・タブレット）はメモリが少ないため小さくする。
+ * 元の画像データ（保存に使う Blob）は縮小しないので、端末を変えて開き直せば元の大きさで読み込める。
+ */
+function getMaxShortSide(): number {
+  const isTouchDevice = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  return isTouchDevice ? COMPACT_MAX_PHOTO_SHORT_SIDE : MAX_PHOTO_SHORT_SIDE;
 }

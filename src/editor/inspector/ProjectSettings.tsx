@@ -1,13 +1,10 @@
-import {
-  DEFAULT_SLIDE_DURATION,
-  MAX_SLIDE_DURATION,
-  MIN_SLIDE_DURATION,
-} from "../../project/constants.ts";
+import * as stylex from "@stylexjs/stylex";
 import type { AspectRatio } from "../../project/types.ts";
 import { ColorField } from "../../ui/ColorField.tsx";
-import { RangeField } from "../../ui/RangeField.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
+import { colors } from "../../ui/tokens.stylex.ts";
 import { projectStore, useProjectStore } from "../projectStore.ts";
+import { SLIDE_DURATION_CHOICES } from "../slideDuration.ts";
 import { InspectorSection } from "./InspectorSection.tsx";
 
 const ASPECT_RATIO_OPTIONS: readonly { value: AspectRatio; label: string }[] = [
@@ -37,17 +34,29 @@ export function ProjectSettings() {
         onChange={setAspectRatio}
       />
       {hasSlides && (
-        <RangeField
-          label="すべての写真の秒数"
-          min={MIN_SLIDE_DURATION}
-          max={MAX_SLIDE_DURATION}
-          step={0.1}
-          value={uniformDuration ?? DEFAULT_SLIDE_DURATION}
-          format={(value) => (uniformDuration === null ? "個別に設定中" : `${value.toFixed(1)}秒`)}
-          onChange={setAllSlideDurations}
-        />
+        <div>
+          {/* 秒数がそろっていないときは、どれも選ばれていない状態にする */}
+          <SegmentedControl
+            label="すべての写真の秒数"
+            options={SLIDE_DURATION_CHOICES}
+            value={uniformDuration === null ? "" : String(uniformDuration)}
+            onChange={(duration) => setAllSlideDurations(Number(duration))}
+          />
+          {uniformDuration === null && (
+            <p {...stylex.props(styles.hint)}>写真ごとに秒数が異なります</p>
+          )}
+        </div>
       )}
       <ColorField label="余白の色" value={backgroundColor} onChange={setBackgroundColor} />
     </InspectorSection>
   );
 }
+
+const styles = stylex.create({
+  hint: {
+    marginTop: 6,
+    marginBottom: 0,
+    color: colors.textMuted,
+    fontSize: 12,
+  },
+});

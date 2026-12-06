@@ -23,7 +23,7 @@ export type SlideMotion = "none" | "zoomIn" | "zoomOut";
 export interface Slide {
   id: string;
   photoId: string;
-  /** 表示秒数。MIN_SLIDE_DURATION〜MAX_SLIDE_DURATION の範囲 */
+  /** 表示秒数。SLIDE_DURATION_OPTIONS のいずれか */
   duration: number;
   fit: FitMode;
   motion: SlideMotion;

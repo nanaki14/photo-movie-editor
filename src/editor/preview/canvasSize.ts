@@ -10,8 +10,14 @@ export interface CanvasSize {
 }
 
 /**
+ * プレビューの描画バッファに使う devicePixelRatio の上限。
+ * スマホ（3 倍）でも 2 倍までにして、描画とテキストの描き直しを軽くする。見た目の差はほとんどない。
+ */
+export const MAX_PREVIEW_PIXEL_RATIO = 2;
+
+/**
  * 出力の縦横比を保ったまま、コンテナに収まる canvas のサイズを求める。
- * 描画バッファは表示サイズ × devicePixelRatio とし、出力解像度を上限にする。
+ * 描画バッファは表示サイズ × devicePixelRatio（上限 MAX_PREVIEW_PIXEL_RATIO）とし、出力解像度を上限にする。
  * コンテナの大きさが 0 なら null。
  */
 export function fitCanvasSize(
@@ -24,7 +30,12 @@ export function fitCanvasSize(
   const scale = Math.min(container.width / output.width, container.height / output.height);
   const cssWidth = Math.max(1, Math.floor(output.width * scale));
   const cssHeight = Math.max(1, Math.floor(output.height * scale));
-  const pixelScale = Math.min(devicePixelRatio, output.width / cssWidth, output.height / cssHeight);
+  const pixelScale = Math.min(
+    devicePixelRatio,
+    MAX_PREVIEW_PIXEL_RATIO,
+    output.width / cssWidth,
+    output.height / cssHeight,
+  );
   return {
     cssWidth,
     cssHeight,
