@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { Pause, Play } from "lucide-react";
 import { getFrameCount, getTotalDuration } from "../../project/timeline.ts";
 import { Button } from "../../ui/Button.tsx";
 import { colors, space } from "../../ui/tokens.stylex.ts";
@@ -19,11 +20,18 @@ export function PlaybackControls() {
     <div {...stylex.props(styles.root)}>
       <Button
         variant="primary"
+        size="icon"
         onClick={isPlaying ? pause : play}
         disabled={disabled}
         aria-label={isPlaying ? "一時停止" : "再生"}
+        title={isPlaying ? "一時停止" : "再生"}
       >
-        {isPlaying ? "一時停止" : "再生"}
+        {isPlaying ? (
+          <Pause size={18} fill="currentColor" aria-hidden />
+        ) : (
+          // 三角形は重心が左に寄って見えるため、少し右へずらす
+          <Play size={18} fill="currentColor" aria-hidden {...stylex.props(styles.playIcon)} />
+        )}
       </Button>
       {/* 小数の step は丸め誤差が出るため、フレーム単位の整数で扱う */}
       <input
@@ -57,6 +65,9 @@ const styles = stylex.create({
     alignItems: "center",
     gap: space.md,
     paddingBlock: space.sm,
+  },
+  playIcon: {
+    marginLeft: 2,
   },
   seekBar: {
     flexGrow: 1,
