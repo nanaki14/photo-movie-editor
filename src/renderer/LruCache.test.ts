@@ -31,6 +31,17 @@ describe("LruCache", () => {
     expect(cache.size).toBe(0);
   });
 
+  it("同じキーを set し直すと、捨てずに最新扱いにする", () => {
+    const { cache, evicted } = createCache(2);
+    cache.set("a", 1);
+    cache.set("b", 2);
+    cache.set("a", 10);
+    expect(evicted).toEqual([]);
+    cache.set("c", 3);
+    expect(evicted).toEqual(["b"]);
+    expect(cache.get("a")).toBe(10);
+  });
+
   it("上限が 1 未満ならエラー", () => {
     expect(() => new LruCache(0, () => {})).toThrow(RangeError);
   });
