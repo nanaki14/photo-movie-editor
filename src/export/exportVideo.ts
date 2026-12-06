@@ -43,7 +43,8 @@ export async function exportVideo(
   if (!choice) throw new UnsupportedEncoderError();
 
   const canvas = new OffscreenCanvas(size.width, size.height);
-  const renderer = new FrameRenderer(canvas);
+  // 書き出しは写真を順に 1 回ずつ使うため、GPU には今の写真と直前の写真だけを置く
+  const renderer = new FrameRenderer(canvas, { maxCachedTextures: 2 });
   const output = new Output({ format: choice.format, target: new BufferTarget() });
   const videoSource = new CanvasSource(canvas, { codec: choice.codec, quality: QUALITY_HIGH });
   output.addVideoTrack(videoSource, { frameRate: project.fps });
