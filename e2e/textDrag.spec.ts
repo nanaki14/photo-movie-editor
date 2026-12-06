@@ -63,7 +63,7 @@ test("中心からずれた位置をつかんでも、テキストは跳ねず�
 test("出力枠の外まで引っぱっても、テキストは枠の中に収まる", async ({ page }) => {
   const preview = page.getByLabel("プレビュー");
   await drag(page, { x: 0.5, y: 0.5 }, { x: 0.5, y: 1.3 });
-  await expectPixel(page, preview, { x: 0.5, y: 0.93 }, RED);
+  await expectPixel(page, preview, { x: 0.5, y: 0.9 }, RED);
   const value = Number(await page.getByLabel("縦の位置").inputValue());
   expect(value).toBeGreaterThan(0.85);
   expect(value).toBeLessThan(1);

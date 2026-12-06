@@ -113,13 +113,19 @@ export function attachTextDrag(
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
   };
 
+  const handlePointerLeave = () => {
+    if (!drag) canvas.style.cursor = "";
+  };
+
   canvas.addEventListener("pointerdown", handlePointerDown);
+  canvas.addEventListener("pointerleave", handlePointerLeave);
   canvas.addEventListener("pointermove", handlePointerMove);
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
   canvas.addEventListener("lostpointercapture", endDrag);
   return () => {
     canvas.removeEventListener("pointerdown", handlePointerDown);
+    canvas.removeEventListener("pointerleave", handlePointerLeave);
     canvas.removeEventListener("pointermove", handlePointerMove);
     canvas.removeEventListener("pointerup", endDrag);
     canvas.removeEventListener("pointercancel", endDrag);
