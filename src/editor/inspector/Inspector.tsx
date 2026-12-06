@@ -3,6 +3,7 @@ import { colors } from "../../ui/tokens.stylex.ts";
 import { EffectSettings } from "./EffectSettings.tsx";
 import { ProjectSettings } from "./ProjectSettings.tsx";
 import { SlideSettings } from "./SlideSettings.tsx";
+import { TextSettings } from "./TextSettings.tsx";
 
 /** 右側の設定パネル */
 export function Inspector() {
@@ -10,6 +11,7 @@ export function Inspector() {
     <aside aria-label="設定" {...stylex.props(styles.root)}>
       <ProjectSettings />
       <SlideSettings />
+      <TextSettings />
       <EffectSettings />
     </aside>
   );
