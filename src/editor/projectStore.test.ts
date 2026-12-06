@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addPhotos, createProject } from "../project/operations.ts";
+import { HISTORY_LIMIT } from "./history/history.ts";
+import { decodePhotoFiles } from "./photoDecoder.ts";
 import { projectStore } from "./projectStore.ts";
+
+vi.mock("./photoDecoder.ts", () => ({ decodePhotoFiles: vi.fn() }));
 
 const fakeBitmap = () => ({ close: vi.fn() }) as unknown as ImageBitmap & { close: () => void };
 
@@ -50,24 +54,51 @@ describe("projectStore.removeSlide", () => {
     expect(store().selectedSlideId).toBe("slide-0");
   });
 
-  it("消した写真の画素データは、元に戻せるあいだは残し、戻せなくなったら解放する", () => {
-    const { bitmapA, bitmapB } = loadTwoSlides();
+  it("消した写真の画素データは、元に戻せるあいだは残す", () => {
+    const { bitmapA } = loadTwoSlides();
     store().removeSlide("slide-0");
+    store().setAspectRatio("1:1");
     expect(bitmapA.close).not.toHaveBeenCalled();
-    expect(store().bitmaps.has("a")).toBe(true);
 
     // 元に戻すと、同じ画素データで表示できる
     store().undo();
+    store().undo();
     expect(store().project.slides).toHaveLength(2);
     expect(store().bitmaps.get("a")).toBe(bitmapA);
+  });
+});
 
-    // やり直してから別の操作をすると、削除を元に戻せなくなる
-    store().redo();
+describe("projectStore の画素データの解放", () => {
+  it("写真の追加を元に戻してから別の操作をすると、追加した写真の画素データを解放する", async () => {
+    loadTwoSlides();
+    const bitmapC = fakeBitmap();
+    vi.mocked(decodePhotoFiles).mockResolvedValueOnce({
+      decoded: [{ photo: { id: "c", name: "c.png", width: 10, height: 10 }, bitmap: bitmapC }],
+      failed: [],
+    });
+    await store().importPhotos([]);
+    expect(store().project.slides).toHaveLength(3);
+
+    // 元に戻しても、やり直せるあいだは残す
+    store().undo();
+    expect(bitmapC.close).not.toHaveBeenCalled();
+    expect(store().bitmaps.has("c")).toBe(true);
+
+    // 別の操作でやり直せなくなったら解放する
     store().setAspectRatio("1:1");
-    expect(bitmapA.close).not.toHaveBeenCalled(); // まだ「削除の前」に戻せる
-    store().loadProject(store().project, store().bitmaps);
+    expect(bitmapC.close).toHaveBeenCalledOnce();
+    expect(store().bitmaps.has("c")).toBe(false);
+  });
+
+  it("履歴の上限で古い状態が消えたら、その状態だけが使っていた画素データを解放する", () => {
+    const { bitmapA, bitmapB } = loadTwoSlides();
+    store().removeSlide("slide-0");
+    for (let i = 0; i < HISTORY_LIMIT; i++) {
+      store().setAspectRatio(i % 2 === 0 ? "1:1" : "9:16");
+    }
     expect(bitmapA.close).toHaveBeenCalledOnce();
     expect(bitmapB.close).not.toHaveBeenCalled();
+    expect(store().bitmaps.has("a")).toBe(false);
   });
 });
 

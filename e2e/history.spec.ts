@@ -54,13 +54,16 @@ test("キーボードで元に戻すと、スライダーの連続した操作�
 
 test("文字の入力欄では、キーボードの元に戻すでプロジェクトの履歴を動かさない", async ({ page }) => {
   await page.getByRole("button", { name: "テキストを追加" }).click();
+  // 入力欄にフォーカスを移しただけの状態。プロジェクトの履歴の直前の操作は「テキストを追加」
   const content = page.getByLabel("内容");
-  await content.fill("こんにちは");
+  await content.focus();
   await content.press("ControlOrMeta+z");
 
   // テキストの追加は取り消されていない
-  await expect(page.getByRole("list", { name: "テキスト一覧" }).getByRole("listitem")).toHaveCount(
-    1,
-  );
-  await expect(page.getByRole("button", { name: "元に戻す" })).toBeEnabled();
+  const items = page.getByRole("list", { name: "テキスト一覧" }).getByRole("listitem");
+  await expect(items).toHaveCount(1);
+
+  // 入力欄の外（スライダー）では、同じキーで追加を取り消せる
+  await page.getByLabel("文字の大きさ").press("ControlOrMeta+z");
+  await expect(items).toHaveCount(0);
 });

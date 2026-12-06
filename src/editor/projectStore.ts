@@ -131,10 +131,7 @@ export const projectStore = createStore<ProjectStore>()((set, get) => {
       return id;
     },
     updateText: (textId, patch) =>
-      update(
-        (p) => updateText(p, textId, patch),
-        `text:${textId}:${Object.keys(patch).toSorted().join(",")}`,
-      ),
+      update((p) => updateText(p, textId, patch), textKey(textId, patch)),
     removeText: (textId) => update((p) => removeText(p, textId)),
     selectText: (textId) => set({ selectedTextId: textId }),
 
@@ -165,6 +162,21 @@ export const projectStore = createStore<ProjectStore>()((set, get) => {
     },
   };
 });
+
+/** 細かく続けて変える項目（文字入力・スライダー・色）。書体などの切り替えはまとめない */
+const CONTINUOUS_TEXT_FIELDS: ReadonlySet<string> = new Set([
+  "text",
+  "x",
+  "y",
+  "fontSize",
+  "color",
+]);
+
+function textKey(textId: string, patch: Partial<TextOverlayFields>): string | undefined {
+  const fields = Object.keys(patch);
+  if (!fields.every((field) => CONTINUOUS_TEXT_FIELDS.has(field))) return undefined;
+  return `text:${textId}:${fields.toSorted().join(",")}`;
+}
 
 /**
  * 履歴を反映する。履歴のどこからも参照されなくなった写真の画素データを解放し、
