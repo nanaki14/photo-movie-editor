@@ -73,11 +73,18 @@ describe("projectStore の画素データの解放", () => {
     loadTwoSlides();
     const bitmapC = fakeBitmap();
     vi.mocked(decodePhotoFiles).mockResolvedValueOnce({
-      decoded: [{ photo: { id: "c", name: "c.png", width: 10, height: 10 }, bitmap: bitmapC }],
+      decoded: [
+        {
+          photo: { id: "c", name: "c.png", width: 10, height: 10 },
+          bitmap: bitmapC,
+          source: new Blob(),
+        },
+      ],
       failed: [],
     });
     await store().importPhotos([]);
     expect(store().project.slides).toHaveLength(3);
+    expect(store().sources.has("c")).toBe(true);
 
     // 元に戻しても、やり直せるあいだは残す
     store().undo();
@@ -88,6 +95,7 @@ describe("projectStore の画素データの解放", () => {
     store().setAspectRatio("1:1");
     expect(bitmapC.close).toHaveBeenCalledOnce();
     expect(store().bitmaps.has("c")).toBe(false);
+    expect(store().sources.has("c")).toBe(false);
   });
 
   it("履歴の上限で古い状態が消えたら、その状態だけが使っていた画素データを解放する", () => {
@@ -148,6 +156,15 @@ describe("projectStore の元に戻す・やり直す", () => {
     store().undo();
     expect(store().project.texts).toEqual([]);
     expect(store().selectedTextId).toBeNull();
+  });
+
+  it("新規作成は元に戻せる", () => {
+    const { bitmapA } = loadTwoSlides();
+    store().resetProject();
+    expect(store().project.slides).toEqual([]);
+    expect(bitmapA.close).not.toHaveBeenCalled();
+    store().undo();
+    expect(store().project.slides).toHaveLength(2);
   });
 
   it("loadProject は履歴を消す", () => {
