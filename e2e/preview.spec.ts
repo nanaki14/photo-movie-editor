@@ -5,6 +5,10 @@ const GREEN: [number, number, number] = [0, 255, 0];
 const BLUE: [number, number, number] = [0, 0, 255];
 const YELLOW: [number, number, number] = [255, 255, 0];
 
+function toHex(color: readonly number[]): string {
+  return `#${color.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
@@ -100,4 +104,33 @@ test("再生すると再生位置が進んでループし、一時停止で止�
   const paused = await seekBar.inputValue();
   await page.waitForTimeout(300);
   expect(await seekBar.inputValue()).toBe(paused);
+});
+
+test("GPU に置いておく数より多い写真でも、行き来すると正しい写真が描かれる", async ({ page }) => {
+  // プレビューは 8 枚までテクスチャを置いておく。10 枚を行き来して、解放した写真を転送し直す経路を通す
+  const colors = Array.from({ length: 10 }, (_, i) => {
+    const value = 20 + i * 20;
+    return [value, 255 - value, (i * 50) % 256] as [number, number, number];
+  });
+  const files = await createImages(
+    page,
+    colors.map((color, i) => ({
+      name: `photo-${i}.png`,
+      width: 300,
+      height: 300,
+      fill: toHex(color),
+    })),
+  );
+  await page.getByLabel("写真ファイル").setInputFiles(files);
+  await expect(page.getByRole("list", { name: "タイムライン" }).getByRole("listitem")).toHaveCount(
+    10,
+  );
+
+  const preview = page.getByLabel("プレビュー");
+  const seekBar = page.getByLabel("再生位置");
+  // 1 枚 1.5 秒（45 フレーム）。各スライドの途中に移動する
+  for (const index of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 9, 4]) {
+    await seekBar.fill(String(index * 45 + 20));
+    await expectPixel(page, preview, { x: 0.5, y: 0.5 }, colors[index]!);
+  }
 });
