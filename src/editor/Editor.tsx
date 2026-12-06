@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState, type DragEvent } from "react";
 import { colors, space } from "../ui/tokens.stylex.ts";
+import { ExportButton } from "./export/ExportButton.tsx";
 import { PlaybackControls } from "./preview/PlaybackControls.tsx";
 import { PreviewCanvas } from "./preview/PreviewCanvas.tsx";
 import { projectStore } from "./projectStore.ts";
@@ -49,6 +50,7 @@ export function Editor() {
     >
       <header {...stylex.props(styles.header)}>
         <h1 {...stylex.props(styles.title)}>Photo Movie Editor</h1>
+        <ExportButton />
       </header>
 
       <main {...stylex.props(styles.preview)}>
@@ -91,6 +93,7 @@ const styles = stylex.create({
   header: {
     display: "flex",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingBlock: space.md,
     paddingInline: space.lg,
     borderBottomWidth: 1,
