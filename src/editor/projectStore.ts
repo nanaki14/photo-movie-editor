@@ -19,10 +19,21 @@ import {
 import type { EffectKey } from "../project/effects.ts";
 import { createTextOverlay, type TextOverlayFields } from "../project/texts.ts";
 import type { AspectRatio, Effects, FitMode, Project } from "../project/types.ts";
+import {
+  commit,
+  createHistory,
+  getAllStates,
+  redo,
+  undo,
+  type History,
+} from "./history/history.ts";
 import { decodePhotoFiles } from "./photoDecoder.ts";
 
 interface ProjectState {
+  /** 編集中のプロジェクト（`history.present` と同じ） */
   project: Project;
+  /** 元に戻す・やり直すための履歴 */
+  history: History<Project>;
   /** photoId → デコード済みの画素データ */
   bitmaps: ReadonlyMap<string, ImageBitmap>;
   /** タイムラインで選択中のスライド */
@@ -49,6 +60,10 @@ interface ProjectActions {
   updateText: (textId: string, patch: Partial<TextOverlayFields>) => void;
   removeText: (textId: string) => void;
   selectText: (textId: string | null) => void;
+  undo: () => void;
+  redo: () => void;
+  /** プロジェクトを丸ごと置き換え、履歴を消す。使わなくなった画素データは解放する */
+  loadProject: (project: Project, bitmaps: ReadonlyMap<string, ImageBitmap>) => void;
 }
 
 export type ProjectStore = ProjectState & ProjectActions;
@@ -57,96 +72,138 @@ export type ProjectStore = ProjectState & ProjectActions;
  * 編集中のプロジェクトを保持するストア。
  * 描画ループなど React の外からも読めるよう、vanilla ストアとして作る。
  */
-export const projectStore = createStore<ProjectStore>()((set, get) => ({
-  project: createProject(),
-  bitmaps: new Map(),
-  selectedSlideId: null,
-  selectedTextId: null,
+export const projectStore = createStore<ProjectStore>()((set, get) => {
+  /**
+   * プロジェクトの変更を履歴に記録する。
+   * `key` が同じ変更（スライダーの連続した操作など）は、元に戻すときに 1 回の操作として扱う。
+   */
+  const update = (change: (project: Project) => Project, key?: string) => {
+    const state = get();
+    const next = change(state.project);
+    if (next === state.project) return;
+    set(applyHistory(state, commit(state.history, next, { key, now: Date.now() })));
+  };
 
-  importPhotos: async (files) => {
-    const { decoded, failed } = await decodePhotoFiles(files);
-    if (decoded.length > 0) {
-      set((state) => ({
-        project: addPhotos(
-          state.project,
-          decoded.map((d) => d.photo),
-        ),
-        bitmaps: new Map([
-          ...state.bitmaps,
-          ...decoded.map((d) => [d.photo.id, d.bitmap] as const),
-        ]),
-      }));
-    }
-    return { failed };
-  },
+  const initial = createProject();
+  return {
+    project: initial,
+    history: createHistory(initial),
+    bitmaps: new Map(),
+    selectedSlideId: null,
+    selectedTextId: null,
 
-  removeSlide: (slideId) => {
-    const { project, bitmaps } = get();
-    const next = removeSlide(project, slideId);
-    if (next === project) return;
-    set((state) => ({
-      project: next,
-      bitmaps: releaseUnusedBitmaps(bitmaps, next),
-      selectedSlideId: state.selectedSlideId === slideId ? null : state.selectedSlideId,
-      // スライドと一緒に消えたテキストの選択も解除する
-      selectedTextId: keepTextSelection(next, state.selectedTextId),
-    }));
-  },
+    importPhotos: async (files) => {
+      const { decoded, failed } = await decodePhotoFiles(files);
+      if (decoded.length > 0) {
+        // 先に画素データを登録してから、写真をプロジェクトに追加する
+        set((state) => ({
+          bitmaps: new Map([
+            ...state.bitmaps,
+            ...decoded.map((d) => [d.photo.id, d.bitmap] as const),
+          ]),
+        }));
+        update((p) =>
+          addPhotos(
+            p,
+            decoded.map((d) => d.photo),
+          ),
+        );
+      }
+      return { failed };
+    },
 
-  selectSlide: (slideId) => set({ selectedSlideId: slideId }),
-  moveSlide: (slideId, toIndex) => updateProject(set, (p) => moveSlide(p, slideId, toIndex)),
-  setSlideDuration: (slideId, duration) =>
-    updateProject(set, (p) => setSlideDuration(p, slideId, duration)),
-  setAllSlideDurations: (duration) => updateProject(set, (p) => setAllSlideDurations(p, duration)),
-  setSlideFit: (slideId, fit) => updateProject(set, (p) => setSlideFit(p, slideId, fit)),
-  setAspectRatio: (aspectRatio) => updateProject(set, (p) => setAspectRatio(p, aspectRatio)),
-  setBackgroundColor: (color) => updateProject(set, (p) => setBackgroundColor(p, color)),
-  setEffect: (key, value) => updateProject(set, (p) => setEffect(p, key, value)),
-  setEffects: (effects) => updateProject(set, (p) => setEffects(p, effects)),
-  addText: () => {
-    const id = crypto.randomUUID();
-    set((state) => ({
-      project: addText(state.project, createTextOverlay(id)),
-      selectedTextId: id,
-    }));
-    return id;
-  },
-  updateText: (textId, patch) => updateProject(set, (p) => updateText(p, textId, patch)),
-  removeText: (textId) =>
-    set((state) => {
-      const project = removeText(state.project, textId);
-      return { project, selectedTextId: keepTextSelection(project, state.selectedTextId) };
-    }),
-  selectText: (textId) => set({ selectedTextId: textId }),
-}));
+    removeSlide: (slideId) => update((p) => removeSlide(p, slideId)),
+    selectSlide: (slideId) => set({ selectedSlideId: slideId }),
+    moveSlide: (slideId, toIndex) => update((p) => moveSlide(p, slideId, toIndex)),
+    setSlideDuration: (slideId, duration) =>
+      update((p) => setSlideDuration(p, slideId, duration), `slide-duration:${slideId}`),
+    setAllSlideDurations: (duration) =>
+      update((p) => setAllSlideDurations(p, duration), "all-slide-durations"),
+    setSlideFit: (slideId, fit) => update((p) => setSlideFit(p, slideId, fit)),
+    setAspectRatio: (aspectRatio) => update((p) => setAspectRatio(p, aspectRatio)),
+    setBackgroundColor: (color) => update((p) => setBackgroundColor(p, color), "background-color"),
+    setEffect: (key, value) => update((p) => setEffect(p, key, value), `effect:${key}`),
+    setEffects: (effects) => update((p) => setEffects(p, effects)),
+    addText: () => {
+      const id = crypto.randomUUID();
+      update((p) => addText(p, createTextOverlay(id)));
+      set({ selectedTextId: id });
+      return id;
+    },
+    updateText: (textId, patch) =>
+      update(
+        (p) => updateText(p, textId, patch),
+        `text:${textId}:${Object.keys(patch).toSorted().join(",")}`,
+      ),
+    removeText: (textId) => update((p) => removeText(p, textId)),
+    selectText: (textId) => set({ selectedTextId: textId }),
 
-function keepTextSelection(project: Project, textId: string | null): string | null {
-  return project.texts.some((text) => text.id === textId) ? textId : null;
-}
+    undo: () => {
+      const state = get();
+      const history = undo(state.history);
+      if (history !== state.history) set(applyHistory(state, history));
+    },
+    redo: () => {
+      const state = get();
+      const history = redo(state.history);
+      if (history !== state.history) set(applyHistory(state, history));
+    },
+    loadProject: (project, bitmaps) => {
+      const kept = new Map([...bitmaps].filter(([photoId]) => photoId in project.photos));
+      const keptBitmaps = new Set(kept.values());
+      // 今の画素データと渡された画素データのうち、新しいプロジェクトで使わないものを 1 回ずつ解放する
+      for (const bitmap of new Set([...get().bitmaps.values(), ...bitmaps.values()])) {
+        if (!keptBitmaps.has(bitmap)) bitmap.close();
+      }
+      set({
+        project,
+        history: createHistory(project),
+        bitmaps: kept,
+        selectedSlideId: null,
+        selectedTextId: null,
+      });
+    },
+  };
+});
 
-/** プロジェクトを純粋関数で更新する。変化がなければストアを更新しない */
-function updateProject(
-  set: (partial: (state: ProjectStore) => Partial<ProjectStore>) => void,
-  update: (project: Project) => Project,
-) {
-  set((state) => {
-    const next = update(state.project);
-    return next === state.project ? state : { project: next };
-  });
+/**
+ * 履歴を反映する。履歴のどこからも参照されなくなった写真の画素データを解放し、
+ * 消えたスライド・テキストの選択を解除する。
+ */
+function applyHistory(state: ProjectState, history: History<Project>): Partial<ProjectState> {
+  const project = history.present;
+  return {
+    history,
+    project,
+    bitmaps: releaseUnusedBitmaps(state.bitmaps, getAllStates(history)),
+    selectedSlideId: project.slides.some((slide) => slide.id === state.selectedSlideId)
+      ? state.selectedSlideId
+      : null,
+    selectedTextId: project.texts.some((text) => text.id === state.selectedTextId)
+      ? state.selectedTextId
+      : null,
+  };
 }
 
 export function useProjectStore<T>(selector: (state: ProjectStore) => T): T {
   return useStore(projectStore, selector);
 }
 
-/** プロジェクトから参照されなくなった写真の ImageBitmap を解放する */
+/**
+ * 履歴のどこからも参照されなくなった写真の ImageBitmap を解放する。
+ * 元に戻せる状態が参照している写真は、削除したあとも残す（元に戻したときに表示できるように）。
+ * 解放するものがなければ同じ Map を返す。
+ */
 function releaseUnusedBitmaps(
   bitmaps: ReadonlyMap<string, ImageBitmap>,
-  project: Project,
+  projects: readonly Project[],
 ): ReadonlyMap<string, ImageBitmap> {
+  const referenced = new Set(projects.flatMap((project) => Object.keys(project.photos)));
+  if ([...bitmaps.keys()].every((photoId) => referenced.has(photoId))) return bitmaps;
+
   const next = new Map<string, ImageBitmap>();
   for (const [photoId, bitmap] of bitmaps) {
-    if (photoId in project.photos) next.set(photoId, bitmap);
+    if (referenced.has(photoId)) next.set(photoId, bitmap);
     else bitmap.close();
   }
   return next;

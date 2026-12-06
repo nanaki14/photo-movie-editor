@@ -2,6 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 import { useState, type DragEvent } from "react";
 import { colors, space } from "../ui/tokens.stylex.ts";
 import { ExportButton } from "./export/ExportButton.tsx";
+import { HistoryControls } from "./history/HistoryControls.tsx";
+import { useHistoryShortcuts } from "./history/useHistoryShortcuts.ts";
 import { Inspector } from "./inspector/Inspector.tsx";
 import { PlaybackControls } from "./preview/PlaybackControls.tsx";
 import { PreviewCanvas } from "./preview/PreviewCanvas.tsx";
@@ -13,6 +15,7 @@ export function Editor() {
   const [notice, setNotice] = useState<string | null>(null);
   const [importingCount, setImportingCount] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  useHistoryShortcuts();
 
   const importFiles = async (files: File[]) => {
     setNotice(null);
@@ -51,7 +54,10 @@ export function Editor() {
     >
       <header {...stylex.props(styles.header)}>
         <h1 {...stylex.props(styles.title)}>Photo Movie Editor</h1>
-        <ExportButton />
+        <div {...stylex.props(styles.headerActions)}>
+          <HistoryControls />
+          <ExportButton />
+        </div>
       </header>
 
       <main {...stylex.props(styles.preview)}>
@@ -105,6 +111,11 @@ const styles = stylex.create({
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
     borderBottomColor: colors.border,
+  },
+  headerActions: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.md,
   },
   title: {
     margin: 0,
