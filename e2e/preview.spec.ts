@@ -5,6 +5,10 @@ const GREEN: [number, number, number] = [0, 255, 0];
 const BLUE: [number, number, number] = [0, 0, 255];
 const YELLOW: [number, number, number] = [255, 255, 0];
 
+function toHex(color: readonly number[]): string {
+  return `#${color.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
@@ -108,8 +112,6 @@ test("GPU に置いておく数より多い写真でも、行き来すると正�
     const value = 20 + i * 20;
     return [value, 255 - value, (i * 50) % 256] as [number, number, number];
   });
-  const toHex = (color: readonly number[]) =>
-    `#${color.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
   const files = await createImages(
     page,
     colors.map((color, i) => ({
