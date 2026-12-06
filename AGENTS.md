@@ -42,3 +42,15 @@
 
 - `main`: 安定版
 - `develop`: 開発のベースブランチ。機能ブランチは `develop` から切り、`develop` へ PR を出す。
+- リリースは `develop` → `main` の PR をマージコミットで取り込む（squash すると develop と main の履歴がずれる）。
+
+## デプロイ
+
+`main` を Cloudflare Workers に、静的アセットだけの Worker `parapara` として公開する（設定: `cloudflare.config.ts`）。
+
+1. `main` をチェックアウトし、`pnpm install` と `pnpm build` を実行する。
+2. `cf deploy dist --dry-run --profile <プロファイル名>` で、Worker 名と送るファイルを確かめる。
+3. `cf deploy dist --profile <プロファイル名>` で公開する。
+
+- `cf` CLI の認証は、公開先の個人アカウントにログインしたプロファイルを `--profile` で必ず指定する。既定のプロファイルが別のアカウントを指していることがある。
+- `cf deploy` は `package.json` の `build` スクリプトではなく Vite のビルドだけを実行するため、ビルドは `pnpm build`（型チェック込み）で先に済ませ、ディレクトリを渡す。
