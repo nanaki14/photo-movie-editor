@@ -22,22 +22,38 @@ export interface FixtureImage {
   name: string;
   width: number;
   height: number;
-  /** 塗りつぶす色（#rrggbb） */
-  color: string;
+  /**
+   * 塗りつぶす色（#rrggbb）。4 色を渡すと左上・右上・左下・右下の順に塗り分ける。
+   * 塗り分けた画像を使うと、上下・左右の反転や切り抜き位置の誤りを検出できる。
+   */
+  fill: string | readonly [string, string, string, string];
 }
 
-/** 単色の PNG をブラウザ内で生成し、ファイル入力に渡せる形で返す */
-export async function createSolidImages(page: Page, images: readonly FixtureImage[]) {
+/** 単色または 4 分割の PNG をブラウザ内で生成し、ファイル入力に渡せる形で返す */
+export async function createImages(page: Page, images: readonly FixtureImage[]) {
   const encoded = await page.evaluate(async (specs) => {
     const results: string[] = [];
     for (const spec of specs) {
       const canvas = new OffscreenCanvas(spec.width, spec.height);
       const context = canvas.getContext("2d")!;
-      context.fillStyle = spec.color;
-      context.fillRect(0, 0, spec.width, spec.height);
+      const colors =
+        typeof spec.fill === "string" ? [spec.fill, spec.fill, spec.fill, spec.fill] : spec.fill;
+      const halfWidth = spec.width / 2;
+      const halfHeight = spec.height / 2;
+      colors.forEach((color, i) => {
+        context.fillStyle = color;
+        context.fillRect(
+          (i % 2) * halfWidth,
+          Math.floor(i / 2) * halfHeight,
+          halfWidth,
+          halfHeight,
+        );
+      });
       const blob = await canvas.convertToBlob({ type: "image/png" });
       const bytes = new Uint8Array(await blob.arrayBuffer());
-      results.push(btoa(String.fromCharCode(...bytes)));
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      results.push(btoa(binary));
     }
     return results;
   }, images);
@@ -47,6 +63,31 @@ export async function createSolidImages(page: Page, images: readonly FixtureImag
     mimeType: "image/png",
     buffer: Buffer.from(encoded[i]!, "base64"),
   }));
+}
+
+/** ファイルを要素へドラッグ＆ドロップする */
+export async function dropFiles(
+  page: Page,
+  target: Locator,
+  files: readonly { name: string; mimeType: string; buffer: Buffer }[],
+) {
+  const dataTransfer = await page.evaluateHandle(
+    (items) => {
+      const transfer = new DataTransfer();
+      for (const item of items) {
+        const bytes = Uint8Array.from(atob(item.base64), (c) => c.charCodeAt(0));
+        transfer.items.add(new File([bytes], item.name, { type: item.mimeType }));
+      }
+      return transfer;
+    },
+    files.map((file) => ({
+      name: file.name,
+      mimeType: file.mimeType,
+      base64: file.buffer.toString("base64"),
+    })),
+  );
+  await target.dispatchEvent("dragover", { dataTransfer });
+  await target.dispatchEvent("drop", { dataTransfer });
 }
 
 /**

@@ -16,7 +16,7 @@ export function Timeline() {
   }
 
   return (
-    <ol aria-label="タイムライン" {...stylex.props(styles.list)}>
+    <ol role="list" aria-label="タイムライン" {...stylex.props(styles.list)}>
       {slides.map((slide, index) => {
         const name = photos[slide.photoId]?.name ?? "";
         return (

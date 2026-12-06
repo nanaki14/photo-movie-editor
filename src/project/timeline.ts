@@ -44,3 +44,17 @@ export function clampSlideDuration(duration: number): number {
 export function getFrameCount(duration: number, fps: number): number {
   return Math.max(0, Math.round(duration * fps));
 }
+
+/** 1 回の更新で進める時間の上限（秒）。タブが非表示だった間などに再生位置が飛ばないようにする */
+export const MAX_PLAYBACK_STEP = 0.25;
+
+/**
+ * 再生中の時刻を `delta` 秒進める。末尾を越えたら先頭に戻ってループする。
+ * 現在位置が末尾以降（スライドを削除した直後など）なら先頭から再生する。
+ */
+export function advancePlaybackTime(current: number, delta: number, total: number): number {
+  if (total <= 0) return 0;
+  const start = current >= total || current < 0 ? 0 : current;
+  const next = start + Math.min(Math.max(delta, 0), MAX_PLAYBACK_STEP);
+  return next >= total ? next % total : next;
+}

@@ -9,12 +9,18 @@ import { Timeline } from "./timeline/Timeline.tsx";
 
 export function Editor() {
   const [notice, setNotice] = useState<string | null>(null);
+  const [importingCount, setImportingCount] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
   const importFiles = async (files: File[]) => {
     setNotice(null);
-    const { failed } = await projectStore.getState().importPhotos(files);
-    if (failed.length > 0) setNotice(`読み込めなかったファイル: ${failed.join(", ")}`);
+    setImportingCount((count) => count + files.length);
+    try {
+      const { failed } = await projectStore.getState().importPhotos(files);
+      if (failed.length > 0) setNotice(`読み込めなかったファイル: ${failed.join(", ")}`);
+    } finally {
+      setImportingCount((count) => count - files.length);
+    }
   };
 
   const handleDragOver = (e: DragEvent) => {
@@ -53,7 +59,11 @@ export function Editor() {
       <section aria-label="写真" {...stylex.props(styles.timeline)}>
         <div {...stylex.props(styles.timelineHeader)}>
           <PhotoImportButton onFiles={(files) => void importFiles(files)} />
-          <span {...stylex.props(styles.hint)}>ドラッグ＆ドロップでも追加できます</span>
+          <span role="status" {...stylex.props(styles.hint)}>
+            {importingCount > 0
+              ? `${importingCount}枚を読み込み中…`
+              : "ドラッグ＆ドロップでも追加できます"}
+          </span>
           {notice && (
             <span role="alert" {...stylex.props(styles.notice)}>
               {notice}

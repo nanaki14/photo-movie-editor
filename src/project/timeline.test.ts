@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { clampSlideDuration, getFrameCount, getSlideAt, getTotalDuration } from "./timeline.ts";
+import {
+  advancePlaybackTime,
+  clampSlideDuration,
+  getFrameCount,
+  getSlideAt,
+  getTotalDuration,
+  MAX_PLAYBACK_STEP,
+} from "./timeline.ts";
 import type { Slide } from "./types.ts";
 
 const slide = (id: string, duration: number): Slide => ({
@@ -50,5 +57,29 @@ describe("getFrameCount", () => {
   it("秒数 × fps を整数に丸める", () => {
     expect(getFrameCount(4.5, 30)).toBe(135);
     expect(getFrameCount(0, 30)).toBe(0);
+  });
+});
+
+describe("advancePlaybackTime", () => {
+  it("経過秒数だけ進める", () => {
+    expect(advancePlaybackTime(1, 0.1, 3)).toBeCloseTo(1.1);
+  });
+
+  it("末尾を越えたら先頭に戻る", () => {
+    expect(advancePlaybackTime(2.95, 0.1, 3)).toBeCloseTo(0.05);
+  });
+
+  it("現在位置が末尾以降なら先頭から再生する", () => {
+    expect(advancePlaybackTime(5, 0.1, 3)).toBeCloseTo(0.1);
+    expect(advancePlaybackTime(3, 0.1, 3)).toBeCloseTo(0.1);
+  });
+
+  it("1 回に進める量を制限する", () => {
+    expect(advancePlaybackTime(0, 10, 3)).toBeCloseTo(MAX_PLAYBACK_STEP);
+    expect(advancePlaybackTime(1, -1, 3)).toBe(1);
+  });
+
+  it("合計時間が 0 なら 0", () => {
+    expect(advancePlaybackTime(1, 0.1, 0)).toBe(0);
   });
 });

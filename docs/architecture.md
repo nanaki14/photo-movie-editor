@@ -27,7 +27,8 @@ src/
 │   ├── types.ts            #   Project / Slide / Photo などの型
 │   ├── constants.ts        #   秒数の範囲、出力解像度などの定数
 │   ├── operations.ts       #   プロジェクトを変更する純粋関数（新しいオブジェクトを返す）
-│   └── timeline.ts         #   合計時間、時刻 t のスライドなどの計算
+│   ├── timeline.ts         #   合計時間、時刻 t のスライド、再生位置の計算
+│   └── photo.ts            #   写真を保持するときの縮小率
 ├── renderer/               # 時刻 t のフレームを WebGL2 で描く層。React に依存しない
 │   ├── FrameRenderer.ts
 │   ├── layout.ts           #   cover / contain の配置計算
@@ -38,7 +39,7 @@ src/
 │   ├── Editor.tsx          #   画面全体のレイアウト
 │   ├── projectStore.ts     #   編集中のプロジェクトのストア（zustand）
 │   ├── photoDecoder.ts     #   画像ファイル → ImageBitmap
-│   ├── preview/            #   プレビュー canvas、再生状態、再生コントロール
+│   ├── preview/            #   プレビュー canvas と描画ループ、再生状態、再生コントロール
 │   └── timeline/           #   写真の追加、スライド一覧
 └── ui/                     # ドメインを知らない汎用 UI 部品と StyleX のデザイントークン
 e2e/                        # Playwright の E2E テスト
@@ -89,7 +90,8 @@ app → editor → export → renderer → project
 ### 写真の扱い
 
 - 読み込んだ写真は `createImageBitmap()` でデコードして保持する。EXIF の向きは `imageOrientation: "from-image"` で反映する。
-- 元画像がとても大きい場合は、書き出しサイズに合わせて縮小した `ImageBitmap` を作ってメモリを抑える。不要になったら `close()` で解放する。
+- 元画像が大きい場合は縮小して保持し、メモリを抑える。上限は短辺 2160px・長辺 4096px（`src/project/photo.ts`）。短辺の上限は、出力の長辺 1920px を cover で埋めても拡大にならない大きさから決めている。不要になったら `close()` で解放する。
+- デコードは同時に 3 ファイルまでにする（大量の写真を一度に追加したときのメモリの急増を防ぐ）。
 - 写真はサーバーへ送らない。
 
 ### エフェクトは GLSL に任せる

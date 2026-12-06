@@ -1,33 +1,65 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useRef, useState } from "react";
 import { OUTPUT_SIZES } from "../../project/constants.ts";
-import { getTotalDuration } from "../../project/timeline.ts";
+import { advancePlaybackTime, getTotalDuration } from "../../project/timeline.ts";
 import type { Size } from "../../project/types.ts";
-import { FrameRenderer, isWebGL2Supported } from "../../renderer/FrameRenderer.ts";
+import { FrameRenderer } from "../../renderer/FrameRenderer.ts";
 import { colors, space } from "../../ui/tokens.stylex.ts";
 import { projectStore, useProjectStore } from "../projectStore.ts";
+import { fitCanvasSize } from "./canvasSize.ts";
 import { playbackStore } from "./playbackStore.ts";
+import { PreviewErrorBoundary } from "./PreviewErrorBoundary.tsx";
+
+export function PreviewCanvas() {
+  return (
+    <PreviewErrorBoundary fallback={renderPreviewError}>
+      <PreviewSurface />
+    </PreviewErrorBoundary>
+  );
+}
+
+function renderPreviewError(message: string) {
+  return (
+    <div {...stylex.props(styles.container)}>
+      <p role="alert" {...stylex.props(styles.message)}>
+        プレビューを表示できません（{message}）
+      </p>
+    </div>
+  );
+}
 
 /**
  * プレビュー用の canvas と描画ループ。
  * React は canvas とループの生成・破棄だけを担い、毎フレームの状態はストアから直接読む。
+ * レンダラーの生成に失敗した場合は例外を投げ、PreviewErrorBoundary に表示を任せる。
  */
-export function PreviewCanvas() {
+function PreviewSurface() {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [error] = useState(() =>
-    isWebGL2Supported()
-      ? null
-      : "このブラウザは WebGL2 に対応していないため、プレビューを表示できません",
-  );
+  const [contextLost, setContextLost] = useState(false);
   const isEmpty = useProjectStore((state) => state.project.slides.length === 0);
 
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
-    if (!container || !canvas || error) return;
+    if (!container || !canvas) return;
 
-    const renderer = new FrameRenderer(canvas);
+    let renderer: FrameRenderer | null = new FrameRenderer(canvas);
+    let dirty = true;
+
+    // GPU のリセットなどでコンテキストが失われたら描画を止め、復帰したらレンダラーを作り直す
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
+      renderer = null;
+      setContextLost(true);
+    };
+    const handleContextRestored = () => {
+      renderer = new FrameRenderer(canvas);
+      dirty = true;
+      setContextLost(false);
+    };
+    canvas.addEventListener("webglcontextlost", handleContextLost);
+    canvas.addEventListener("webglcontextrestored", handleContextRestored);
 
     let containerSize: Size = { width: 0, height: 0 };
     const observer = new ResizeObserver(([entry]) => {
@@ -36,7 +68,6 @@ export function PreviewCanvas() {
     });
     observer.observe(container);
 
-    let dirty = true;
     const markDirty = () => {
       dirty = true;
     };
@@ -47,75 +78,64 @@ export function PreviewCanvas() {
     let frameId = 0;
     const tick = (now: number) => {
       const { project, bitmaps } = projectStore.getState();
-      advancePlayback(project.slides.length > 0 ? getTotalDuration(project.slides) : 0, now);
-      if (resizeCanvas(canvas, containerSize, OUTPUT_SIZES[project.aspectRatio])) dirty = true;
+      const playback = playbackStore.getState();
+      const total = getTotalDuration(project.slides);
 
-      if (dirty) {
+      if (playback.isPlaying && total <= 0) {
+        playback.pause();
+      } else if (playback.isPlaying) {
+        const delta = lastFrameTime === null ? 0 : (now - lastFrameTime) / 1000;
+        playback.seek(advancePlaybackTime(playback.currentTime, delta, total));
+      } else if (playback.currentTime > total) {
+        // スライドを削除して末尾が手前に来たら、再生位置も合わせる
+        playback.seek(total);
+      }
+      lastFrameTime = playbackStore.getState().isPlaying ? now : null;
+
+      const size = fitCanvasSize(
+        containerSize,
+        OUTPUT_SIZES[project.aspectRatio],
+        window.devicePixelRatio,
+      );
+      if (size && (canvas.width !== size.bufferWidth || canvas.height !== size.bufferHeight)) {
+        canvas.style.width = `${size.cssWidth}px`;
+        canvas.style.height = `${size.cssHeight}px`;
+        canvas.width = size.bufferWidth;
+        canvas.height = size.bufferHeight;
+        dirty = true;
+      }
+
+      if (renderer && dirty) {
         dirty = false;
         renderer.render(project, playbackStore.getState().currentTime, bitmaps);
       }
       frameId = requestAnimationFrame(tick);
     };
-
-    const advancePlayback = (totalDuration: number, now: number) => {
-      const playback = playbackStore.getState();
-      if (!playback.isPlaying) {
-        lastFrameTime = null;
-        return;
-      }
-      if (totalDuration <= 0) {
-        playback.pause();
-        return;
-      }
-      if (lastFrameTime !== null) {
-        const next = playback.currentTime + (now - lastFrameTime) / 1000;
-        playback.seek(next >= totalDuration ? next % totalDuration : next);
-      }
-      lastFrameTime = now;
-    };
-
     frameId = requestAnimationFrame(tick);
+
     return () => {
       cancelAnimationFrame(frameId);
       observer.disconnect();
       unsubscribeProject();
       unsubscribePlayback();
-      renderer.dispose();
+      canvas.removeEventListener("webglcontextlost", handleContextLost);
+      canvas.removeEventListener("webglcontextrestored", handleContextRestored);
+      renderer?.dispose();
     };
-  }, [error]);
+  }, []);
+
+  const message = contextLost
+    ? "GPU のリセットによりプレビューが一時停止しています"
+    : isEmpty
+      ? "写真を追加するとここにプレビューが表示されます"
+      : null;
 
   return (
     <div ref={containerRef} {...stylex.props(styles.container)}>
-      <canvas ref={canvasRef} aria-label="プレビュー" {...stylex.props(styles.canvas)} />
-      {(error || isEmpty) && (
-        <p {...stylex.props(styles.message)}>
-          {error ?? "写真を追加するとここにプレビューが表示されます"}
-        </p>
-      )}
+      <canvas ref={canvasRef} role="img" aria-label="プレビュー" {...stylex.props(styles.canvas)} />
+      {message && <p {...stylex.props(styles.message)}>{message}</p>}
     </div>
   );
-}
-
-/**
- * 出力の縦横比を保ったまま、コンテナに収まるよう canvas の表示サイズと描画バッファを合わせる。
- * 描画バッファは出力解像度を上限にする。サイズを変えたら true を返す。
- */
-function resizeCanvas(canvas: HTMLCanvasElement, container: Size, output: Size): boolean {
-  if (container.width <= 0 || container.height <= 0) return false;
-
-  const scale = Math.min(container.width / output.width, container.height / output.height);
-  const cssWidth = Math.floor(output.width * scale);
-  const cssHeight = Math.floor(output.height * scale);
-  const pixelScale = Math.min(window.devicePixelRatio, output.width / cssWidth);
-  const bufferWidth = Math.max(1, Math.round(cssWidth * pixelScale));
-  const bufferHeight = Math.max(1, Math.round(cssHeight * pixelScale));
-
-  if (canvas.width === bufferWidth && canvas.height === bufferHeight) return false;
-  canvas.style.width = `${cssWidth}px`;
-  canvas.style.height = `${cssHeight}px`;
-  canvas.width = bufferWidth;
-  canvas.height = bufferHeight;
-  return true;
 }
 
 const styles = stylex.create({

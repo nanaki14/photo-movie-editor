@@ -15,15 +15,6 @@ interface CachedTexture {
   texture: WebGLTexture;
 }
 
-/** このブラウザで WebGL2 を使えるか */
-export function isWebGL2Supported(): boolean {
-  try {
-    return new OffscreenCanvas(1, 1).getContext("webgl2") !== null;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * プロジェクトと時刻 t を受け取り、1 フレームを描く。
  * プレビューと書き出しの両方がこのクラスを使う。時刻は引数で受け取り、自分では時計を読まない。

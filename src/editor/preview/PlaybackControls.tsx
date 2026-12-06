@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { getTotalDuration } from "../../project/timeline.ts";
+import { getFrameCount, getTotalDuration } from "../../project/timeline.ts";
 import { Button } from "../../ui/Button.tsx";
 import { colors, space } from "../../ui/tokens.stylex.ts";
 import { useProjectStore } from "../projectStore.ts";
@@ -10,9 +10,10 @@ export function PlaybackControls() {
   const fps = useProjectStore((state) => state.project.fps);
   const currentTime = usePlaybackStore((state) => Math.min(state.currentTime, totalDuration));
   const isPlaying = usePlaybackStore((state) => state.isPlaying);
-  // アクションは不変なので購読せずに取り出す（再生中の毎フレーム再レンダリングを避ける）
+  // アクションは不変なので購読しない
   const { play, pause, seek } = playbackStore.getState();
   const disabled = totalDuration <= 0;
+  const timeText = `${formatSeconds(currentTime)} / ${formatSeconds(totalDuration)}`;
 
   return (
     <div {...stylex.props(styles.root)}>
@@ -24,20 +25,20 @@ export function PlaybackControls() {
       >
         {isPlaying ? "一時停止" : "再生"}
       </Button>
+      {/* 小数の step は丸め誤差が出るため、フレーム単位の整数で扱う */}
       <input
         type="range"
         aria-label="再生位置"
+        aria-valuetext={timeText}
         min={0}
-        max={totalDuration}
-        step={1 / fps}
-        value={currentTime}
+        max={getFrameCount(totalDuration, fps)}
+        step={1}
+        value={Math.round(currentTime * fps)}
         disabled={disabled}
-        onChange={(e) => seek(e.currentTarget.valueAsNumber)}
+        onChange={(e) => seek(e.currentTarget.valueAsNumber / fps)}
         {...stylex.props(styles.seekBar)}
       />
-      <span {...stylex.props(styles.time)}>
-        {formatSeconds(currentTime)} / {formatSeconds(totalDuration)}
-      </span>
+      <span {...stylex.props(styles.time)}>{timeText}</span>
     </div>
   );
 }

@@ -34,7 +34,7 @@
 - 描画は WebGL2、書き出しは WebCodecs + Mediabunny で行う（[ADR 0001](docs/adr/0001-video-export.md)）。`src/renderer/` と `src/export/` は React に依存しないプレーンな TypeScript にする。
 - フィルター類を含むエフェクトはすべて GLSL で実装する。CSS `filter` や Canvas 2D の `ctx.filter` は使わない。
 - 音声（BGM）は扱わない。
-- スタイルは StyleX（`stylex.create` / `stylex.props`）で書く。グローバル CSS はリセット用途の `src/global.css` に限る。
+- スタイルは StyleX（`stylex.create` / `stylex.props`）で書く。グローバル CSS は `src/app/global.css`（リセットと body の基本スタイル）に限る。
 - 描画・シェーダー・書き出しを変更したら、ビルドが通るだけで済ませず、`pnpm test:e2e` で描画結果（画素の色）とコンソールエラーを確認する。
 - 技術選定など後から経緯を追いたい判断は `docs/adr/` に ADR として残す。
 
