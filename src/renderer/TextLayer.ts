@@ -86,12 +86,13 @@ export class TextLayer {
     const gl = this.#gl;
     const frame = { width, height };
     const context = this.#getContext(width, height);
+    // 描画先の確保でもテクスチャを bind するため、先にユニットを決める
+    gl.activeTexture(gl.TEXTURE0);
     this.#resizeTargets(width, height);
 
     gl.useProgram(this.#program);
     gl.bindVertexArray(this.#vao);
     gl.viewport(0, 0, width, height);
-    gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(this.#uniforms.source, 0);
     gl.clearColor(0, 0, 0, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.#resultTarget.framebuffer);
