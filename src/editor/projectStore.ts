@@ -38,6 +38,8 @@ interface ProjectState {
   history: History<Project>;
   /** photoId → デコード済みの画素データ */
   bitmaps: ReadonlyMap<string, ImageBitmap>;
+  /** photoId → 元の画像データ。プロジェクトの保存に使う */
+  sources: ReadonlyMap<string, Blob>;
   /** タイムラインで選択中のスライド */
   selectedSlideId: string | null;
   /** インスペクターで編集中のテキスト */
@@ -72,7 +74,13 @@ interface ProjectActions {
   undo: () => void;
   redo: () => void;
   /** プロジェクトを丸ごと置き換え、履歴を消す。使わなくなった画素データは解放する */
-  loadProject: (project: Project, bitmaps: ReadonlyMap<string, ImageBitmap>) => void;
+  loadProject: (
+    project: Project,
+    bitmaps: ReadonlyMap<string, ImageBitmap>,
+    sources?: ReadonlyMap<string, Blob>,
+  ) => void;
+  /** 空のプロジェクトから作り直す。元に戻せる */
+  resetProject: () => void;
 }
 
 export type ProjectStore = ProjectState & ProjectActions;
@@ -98,6 +106,7 @@ export const projectStore = createStore<ProjectStore>()((set, get) => {
     project: initial,
     history: createHistory(initial),
     bitmaps: new Map(),
+    sources: new Map(),
     selectedSlideId: null,
     selectedTextId: null,
 
@@ -109,6 +118,10 @@ export const projectStore = createStore<ProjectStore>()((set, get) => {
           bitmaps: new Map([
             ...state.bitmaps,
             ...decoded.map((d) => [d.photo.id, d.bitmap] as const),
+          ]),
+          sources: new Map([
+            ...state.sources,
+            ...decoded.map((d) => [d.photo.id, d.source] as const),
           ]),
         }));
         update((p) =>
@@ -158,7 +171,8 @@ export const projectStore = createStore<ProjectStore>()((set, get) => {
       const history = redo(state.history);
       if (history !== state.history) set(applyHistory(state, history));
     },
-    loadProject: (project, bitmaps) => {
+    resetProject: () => update(() => createProject()),
+    loadProject: (project, bitmaps, sources = new Map()) => {
       const kept = new Map([...bitmaps].filter(([photoId]) => photoId in project.photos));
       const keptBitmaps = new Set(kept.values());
       // 今の画素データと渡された画素データのうち、新しいプロジェクトで使わないものを 1 回ずつ解放する
@@ -169,6 +183,7 @@ export const projectStore = createStore<ProjectStore>()((set, get) => {
         project,
         history: createHistory(project),
         bitmaps: kept,
+        sources: new Map([...sources].filter(([photoId]) => photoId in project.photos)),
         selectedSlideId: null,
         selectedTextId: null,
       });
@@ -200,7 +215,7 @@ function applyHistory(state: ProjectState, history: History<Project>): Partial<P
   return {
     history,
     project,
-    bitmaps: releaseUnusedBitmaps(state.bitmaps, getAllStates(history)),
+    ...releaseUnusedPhotos(state, getAllStates(history)),
     selectedSlideId: project.slides.some((slide) => slide.id === state.selectedSlideId)
       ? state.selectedSlideId
       : null,
@@ -215,21 +230,24 @@ export function useProjectStore<T>(selector: (state: ProjectStore) => T): T {
 }
 
 /**
- * 履歴のどこからも参照されなくなった写真の ImageBitmap を解放する。
+ * 履歴のどこからも参照されなくなった写真の ImageBitmap を解放し、元の画像データも手放す。
  * 元に戻せる状態が参照している写真は、削除したあとも残す（元に戻したときに表示できるように）。
  * 解放するものがなければ同じ Map を返す。
  */
-function releaseUnusedBitmaps(
-  bitmaps: ReadonlyMap<string, ImageBitmap>,
+function releaseUnusedPhotos(
+  state: Pick<ProjectState, "bitmaps" | "sources">,
   projects: readonly Project[],
-): ReadonlyMap<string, ImageBitmap> {
+): Pick<ProjectState, "bitmaps" | "sources"> {
   const referenced = new Set(projects.flatMap((project) => Object.keys(project.photos)));
-  if ([...bitmaps.keys()].every((photoId) => referenced.has(photoId))) return bitmaps;
+  const isReferenced = ([photoId]: [string, unknown]) => referenced.has(photoId);
 
-  const next = new Map<string, ImageBitmap>();
-  for (const [photoId, bitmap] of bitmaps) {
-    if (referenced.has(photoId)) next.set(photoId, bitmap);
-    else bitmap.close();
+  let { bitmaps, sources } = state;
+  if (![...bitmaps].every(isReferenced)) {
+    for (const [photoId, bitmap] of bitmaps) {
+      if (!referenced.has(photoId)) bitmap.close();
+    }
+    bitmaps = new Map([...bitmaps].filter(isReferenced));
   }
-  return next;
+  if (![...sources].every(isReferenced)) sources = new Map([...sources].filter(isReferenced));
+  return { bitmaps, sources };
 }

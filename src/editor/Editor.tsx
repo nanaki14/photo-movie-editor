@@ -1,13 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
+import { Button } from "../ui/Button.tsx";
 import { colors, space } from "../ui/tokens.stylex.ts";
 import { ExportButton } from "./export/ExportButton.tsx";
 import { HistoryControls } from "./history/HistoryControls.tsx";
 import { useHistoryShortcuts } from "./history/useHistoryShortcuts.ts";
+import { startPersistence } from "./persistence/persistence.ts";
+import { SaveStatus } from "./persistence/SaveStatus.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
 import { PlaybackControls } from "./preview/PlaybackControls.tsx";
 import { PreviewCanvas } from "./preview/PreviewCanvas.tsx";
-import { projectStore } from "./projectStore.ts";
+import { projectStore, useProjectStore } from "./projectStore.ts";
 import { PhotoImportButton } from "./timeline/PhotoImportButton.tsx";
 import { Timeline } from "./timeline/Timeline.tsx";
 
@@ -16,6 +19,10 @@ export function Editor() {
   const [importingCount, setImportingCount] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   useHistoryShortcuts();
+  useEffect(() => startPersistence(), []);
+  const isEmpty = useProjectStore(
+    (state) => state.project.slides.length === 0 && state.project.texts.length === 0,
+  );
 
   const importFiles = async (files: File[]) => {
     setNotice(null);
@@ -55,6 +62,16 @@ export function Editor() {
       <header {...stylex.props(styles.header)}>
         <h1 {...stylex.props(styles.title)}>Photo Movie Editor</h1>
         <div {...stylex.props(styles.headerActions)}>
+          <SaveStatus />
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => projectStore.getState().resetProject()}
+            disabled={isEmpty}
+            title="空のプロジェクトから作り直します（元に戻せます）"
+          >
+            新規作成
+          </Button>
           <HistoryControls />
           <ExportButton />
         </div>
