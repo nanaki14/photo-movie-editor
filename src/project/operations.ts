@@ -6,8 +6,9 @@ import {
   NEUTRAL_EFFECTS,
   type EffectKey,
 } from "./effects.ts";
+import { createTextOverlay, sanitizeTextPatch, type TextOverlayFields } from "./texts.ts";
 import { clampSlideDuration } from "./timeline.ts";
-import type { AspectRatio, Effects, FitMode, Photo, Project, Slide } from "./types.ts";
+import type { AspectRatio, Effects, FitMode, Photo, Project, Slide, TextOverlay } from "./types.ts";
 
 export function createProject(): Project {
   return {
@@ -17,6 +18,7 @@ export function createProject(): Project {
     photos: {},
     slides: [],
     effects: { ...NEUTRAL_EFFECTS },
+    texts: [],
   };
 }
 
@@ -43,11 +45,20 @@ export function addPhotos(
   return { ...project, photos: nextPhotos, slides: [...project.slides, ...newSlides] };
 }
 
-/** スライドを削除する。どのスライドからも参照されなくなった写真も取り除く */
+/**
+ * スライドを削除する。どのスライドからも参照されなくなった写真と、
+ * そのスライドだけに表示していたテキストも取り除く。
+ */
 export function removeSlide(project: Project, slideId: string): Project {
   const slides = project.slides.filter((slide) => slide.id !== slideId);
   if (slides.length === project.slides.length) return project;
-  return { ...project, slides, photos: pickReferencedPhotos(project.photos, slides) };
+  const texts = project.texts.filter((text) => text.slideId !== slideId);
+  return {
+    ...project,
+    slides,
+    photos: pickReferencedPhotos(project.photos, slides),
+    texts: texts.length === project.texts.length ? project.texts : texts,
+  };
 }
 
 /** スライドを `toIndex` の位置へ移動する。範囲外の位置は先頭・末尾に丸める */
@@ -109,6 +120,46 @@ export function setEffects(project: Project, effects: Readonly<Effects>): Projec
     (Object.keys(EFFECT_RANGES) as EffectKey[]).map((key) => [key, clampEffect(key, effects[key])]),
   ) as unknown as Effects;
   return isSameEffects(project.effects, next) ? project : { ...project, effects: next };
+}
+
+/**
+ * テキストを末尾（いちばん手前）に追加する。同じ id があれば何もしない。
+ * 解釈できない値は初期値に、存在しないスライドの指定は動画全体への表示に置き換える。
+ */
+export function addText(project: Project, text: TextOverlay): Project {
+  if (project.texts.some((t) => t.id === text.id)) return project;
+  const { id, ...fields } = text;
+  const sanitized = sanitizeTextPatch(project, fields);
+  const next: TextOverlay = {
+    ...createTextOverlay(id),
+    ...sanitized,
+    slideId: sanitized.slideId ?? null,
+  };
+  return { ...project, texts: [...project.texts, next] };
+}
+
+/** テキストを変更する。値は正規化し、変化がなければ同じプロジェクトを返す */
+export function updateText(
+  project: Project,
+  textId: string,
+  patch: Partial<TextOverlayFields>,
+): Project {
+  const sanitized = sanitizeTextPatch(project, patch);
+  let changed = false;
+  const texts = project.texts.map((text) => {
+    if (text.id !== textId) return text;
+    const next = { ...text, ...sanitized };
+    changed = (Object.keys(sanitized) as (keyof TextOverlayFields)[]).some(
+      (key) => text[key] !== next[key],
+    );
+    return changed ? next : text;
+  });
+  return changed ? { ...project, texts } : project;
+}
+
+export function removeText(project: Project, textId: string): Project {
+  const texts = project.texts.filter((text) => text.id !== textId);
+  return texts.length === project.texts.length ? project : { ...project, texts };
 }
 
 function updateSlide(

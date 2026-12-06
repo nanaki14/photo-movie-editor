@@ -45,3 +45,38 @@ describe("projectStore.removeSlide", () => {
     expect(projectStore.getState().selectedSlideId).toBe("slide-0");
   });
 });
+
+describe("projectStore のテキスト", () => {
+  beforeEach(() => {
+    let next = 0;
+    const project = addPhotos(
+      createProject(),
+      [{ id: "a", name: "a.png", width: 10, height: 10 }],
+      () => `slide-${next++}`,
+    );
+    projectStore.setState({
+      project,
+      bitmaps: new Map(),
+      selectedSlideId: null,
+      selectedTextId: null,
+    });
+  });
+
+  it("追加したテキストを選択し、削除すると選択を解除する", () => {
+    const id = projectStore.getState().addText();
+    expect(projectStore.getState().selectedTextId).toBe(id);
+
+    projectStore.getState().removeText(id);
+    expect(projectStore.getState().project.texts).toEqual([]);
+    expect(projectStore.getState().selectedTextId).toBeNull();
+  });
+
+  it("スライドと一緒にテキストが消えたら選択を解除する", () => {
+    const id = projectStore.getState().addText();
+    projectStore.getState().updateText(id, { slideId: "slide-0" });
+    projectStore.getState().removeSlide("slide-0");
+
+    expect(projectStore.getState().project.texts).toEqual([]);
+    expect(projectStore.getState().selectedTextId).toBeNull();
+  });
+});

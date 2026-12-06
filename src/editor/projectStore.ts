@@ -2,9 +2,11 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import {
   addPhotos,
+  addText,
   createProject,
   moveSlide,
   removeSlide,
+  removeText,
   setAllSlideDurations,
   setAspectRatio,
   setBackgroundColor,
@@ -12,8 +14,10 @@ import {
   setEffects,
   setSlideDuration,
   setSlideFit,
+  updateText,
 } from "../project/operations.ts";
 import type { EffectKey } from "../project/effects.ts";
+import { createTextOverlay, type TextOverlayFields } from "../project/texts.ts";
 import type { AspectRatio, Effects, FitMode, Project } from "../project/types.ts";
 import { decodePhotoFiles } from "./photoDecoder.ts";
 
@@ -23,6 +27,8 @@ interface ProjectState {
   bitmaps: ReadonlyMap<string, ImageBitmap>;
   /** タイムラインで選択中のスライド */
   selectedSlideId: string | null;
+  /** インスペクターで編集中のテキスト */
+  selectedTextId: string | null;
 }
 
 interface ProjectActions {
@@ -38,6 +44,11 @@ interface ProjectActions {
   setBackgroundColor: (color: string) => void;
   setEffect: (key: EffectKey, value: number) => void;
   setEffects: (effects: Readonly<Effects>) => void;
+  /** テキストを追加して選択する。追加したテキストの id を返す */
+  addText: () => string;
+  updateText: (textId: string, patch: Partial<TextOverlayFields>) => void;
+  removeText: (textId: string) => void;
+  selectText: (textId: string | null) => void;
 }
 
 export type ProjectStore = ProjectState & ProjectActions;
@@ -50,6 +61,7 @@ export const projectStore = createStore<ProjectStore>()((set, get) => ({
   project: createProject(),
   bitmaps: new Map(),
   selectedSlideId: null,
+  selectedTextId: null,
 
   importPhotos: async (files) => {
     const { decoded, failed } = await decodePhotoFiles(files);
@@ -76,6 +88,8 @@ export const projectStore = createStore<ProjectStore>()((set, get) => ({
       project: next,
       bitmaps: releaseUnusedBitmaps(bitmaps, next),
       selectedSlideId: state.selectedSlideId === slideId ? null : state.selectedSlideId,
+      // スライドと一緒に消えたテキストの選択も解除する
+      selectedTextId: keepTextSelection(next, state.selectedTextId),
     }));
   },
 
@@ -89,7 +103,26 @@ export const projectStore = createStore<ProjectStore>()((set, get) => ({
   setBackgroundColor: (color) => updateProject(set, (p) => setBackgroundColor(p, color)),
   setEffect: (key, value) => updateProject(set, (p) => setEffect(p, key, value)),
   setEffects: (effects) => updateProject(set, (p) => setEffects(p, effects)),
+  addText: () => {
+    const id = crypto.randomUUID();
+    set((state) => ({
+      project: addText(state.project, createTextOverlay(id)),
+      selectedTextId: id,
+    }));
+    return id;
+  },
+  updateText: (textId, patch) => updateProject(set, (p) => updateText(p, textId, patch)),
+  removeText: (textId) =>
+    set((state) => {
+      const project = removeText(state.project, textId);
+      return { project, selectedTextId: keepTextSelection(project, state.selectedTextId) };
+    }),
+  selectText: (textId) => set({ selectedTextId: textId }),
 }));
+
+function keepTextSelection(project: Project, textId: string | null): string | null {
+  return project.texts.some((text) => text.id === textId) ? textId : null;
+}
 
 /** プロジェクトを純粋関数で更新する。変化がなければストアを更新しない */
 function updateProject(

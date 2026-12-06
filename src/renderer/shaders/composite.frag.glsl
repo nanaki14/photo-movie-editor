@@ -10,6 +10,10 @@ uniform bool u_hasPhoto;
 uniform vec4 u_photoRect;
 uniform vec3 u_background;
 
+// テキストを描いた画像（乗算済みアルファ）。出力枠と同じ大きさ
+uniform sampler2D u_text;
+uniform bool u_hasText;
+
 // エフェクト（値の意味と範囲は src/project/effects.ts）
 uniform float u_brightness;
 uniform float u_contrast;
@@ -95,6 +99,13 @@ void main() {
 
   color = adjustColor(color);
   color *= vignette(v_position);
+
+  // テキストには色味の調整と周辺減光をかけない。グレインは写真と同じようにかける
+  if (u_hasText) {
+    vec4 text = texture(u_text, v_position);
+    color = text.rgb + color * (1.0 - text.a);
+  }
+
   if (u_grain > 0.0) color = addGrain(color);
 
   outColor = vec4(color, 1.0);

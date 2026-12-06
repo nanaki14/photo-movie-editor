@@ -1,9 +1,11 @@
+import { getVisibleTexts } from "../project/texts.ts";
 import { getFrameIndex, getSlideAt } from "../project/timeline.ts";
 import type { Project } from "../project/types.ts";
 import { createProgram, getUniformLocation, parseHexColor } from "./gl.ts";
 import { computeFitRect } from "./layout.ts";
 import fragmentSource from "./shaders/composite.frag.glsl?raw";
 import vertexSource from "./shaders/fullscreen.vert.glsl?raw";
+import { TextLayer } from "./TextLayer.ts";
 
 export type RenderTarget = HTMLCanvasElement | OffscreenCanvas;
 
@@ -15,6 +17,8 @@ const UNIFORM_NAMES = [
   "hasPhoto",
   "photoRect",
   "background",
+  "text",
+  "hasText",
   "brightness",
   "contrast",
   "saturation",
@@ -47,6 +51,7 @@ export class FrameRenderer {
   readonly #vao: WebGLVertexArrayObject;
   readonly #uniforms: Uniforms;
   readonly #textures = new Map<string, CachedTexture>();
+  readonly #textLayer: TextLayer;
 
   constructor(canvas: RenderTarget) {
     const gl = canvas.getContext("webgl2", {
@@ -66,6 +71,7 @@ export class FrameRenderer {
     this.#uniforms = Object.fromEntries(
       UNIFORM_NAMES.map((name) => [name, getUniformLocation(gl, program, `u_${name}`)]),
     ) as Uniforms;
+    this.#textLayer = new TextLayer(gl);
   }
 
   render(project: Project, time: number, sources: PhotoSources): void {
@@ -80,6 +86,17 @@ export class FrameRenderer {
     gl.bindVertexArray(this.#vao);
     gl.uniform3f(this.#uniforms.background, ...parseHexColor(project.backgroundColor));
     this.#setEffectUniforms(project, time, width, height);
+
+    // テキストの更新でもテクスチャを bind するため、写真とは別のユニットで扱う
+    gl.activeTexture(gl.TEXTURE1);
+    const textTexture = this.#textLayer.update(getVisibleTexts(project, time), width, height);
+    if (textTexture) {
+      gl.bindTexture(gl.TEXTURE_2D, textTexture);
+      gl.uniform1i(this.#uniforms.text, 1);
+      gl.uniform1i(this.#uniforms.hasText, 1);
+    } else {
+      gl.uniform1i(this.#uniforms.hasText, 0);
+    }
 
     const current = getSlideAt(project.slides, time);
     const photo = current ? project.photos[current.slide.photoId] : undefined;
@@ -103,6 +120,7 @@ export class FrameRenderer {
     const gl = this.#gl;
     for (const { texture } of this.#textures.values()) gl.deleteTexture(texture);
     this.#textures.clear();
+    this.#textLayer.dispose();
     gl.deleteVertexArray(this.#vao);
     gl.deleteProgram(this.#program);
   }
@@ -130,6 +148,7 @@ export class FrameRenderer {
     const texture = cached?.texture ?? gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     // 大きな写真を縮小表示するため、ミップマップでエイリアシングを抑える
     gl.generateMipmap(gl.TEXTURE_2D);

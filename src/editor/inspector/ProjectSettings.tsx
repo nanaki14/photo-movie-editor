@@ -1,14 +1,12 @@
-import * as stylex from "@stylexjs/stylex";
-import { useId } from "react";
 import {
   DEFAULT_SLIDE_DURATION,
   MAX_SLIDE_DURATION,
   MIN_SLIDE_DURATION,
 } from "../../project/constants.ts";
 import type { AspectRatio } from "../../project/types.ts";
+import { ColorField } from "../../ui/ColorField.tsx";
 import { RangeField } from "../../ui/RangeField.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
-import { colors, radius, space } from "../../ui/tokens.stylex.ts";
 import { projectStore, useProjectStore } from "../projectStore.ts";
 import { InspectorSection } from "./InspectorSection.tsx";
 
@@ -29,7 +27,6 @@ export function ProjectSettings() {
   });
   const hasSlides = useProjectStore((state) => state.project.slides.length > 0);
   const { setAspectRatio, setAllSlideDurations, setBackgroundColor } = projectStore.getState();
-  const colorId = useId();
 
   return (
     <InspectorSection title="動画">
@@ -50,42 +47,7 @@ export function ProjectSettings() {
           onChange={setAllSlideDurations}
         />
       )}
-      <div {...stylex.props(styles.colorField)}>
-        <label htmlFor={colorId} {...stylex.props(styles.colorLabel)}>
-          余白の色
-        </label>
-        <input
-          id={colorId}
-          type="color"
-          value={backgroundColor}
-          onChange={(e) => setBackgroundColor(e.currentTarget.value)}
-          {...stylex.props(styles.colorInput)}
-        />
-      </div>
+      <ColorField label="余白の色" value={backgroundColor} onChange={setBackgroundColor} />
     </InspectorSection>
   );
 }
-
-const styles = stylex.create({
-  colorField: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.sm,
-  },
-  colorLabel: {
-    color: colors.textMuted,
-    fontSize: 12,
-  },
-  colorInput: {
-    width: 40,
-    height: 24,
-    padding: 0,
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    backgroundColor: "transparent",
-    cursor: "pointer",
-  },
-});

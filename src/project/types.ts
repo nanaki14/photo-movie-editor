@@ -46,6 +46,31 @@ export interface Effects {
   grainSize: number;
 }
 
+/** テキストの書体。端末に入っている日本語フォントを使う */
+export type TextFont = "gothic" | "mincho";
+
+/** 文字の装飾。読みやすくするために影か縁取りを付ける */
+export type TextDecoration = "none" | "shadow" | "outline";
+
+/** 写真に重ねるテキスト */
+export interface TextOverlay {
+  id: string;
+  /** 表示する文字。改行で複数行にする（自動では折り返さない） */
+  text: string;
+  /** 表示するスライド。null なら動画全体に表示する */
+  slideId: string | null;
+  /** テキスト全体の中心の位置。出力枠の左上を (0, 0)、右下を (1, 1) とする */
+  x: number;
+  y: number;
+  /** 文字の大きさ。短辺 1080px のときのピクセル数 */
+  fontSize: number;
+  /** 文字の色（#rrggbb） */
+  color: string;
+  font: TextFont;
+  bold: boolean;
+  decoration: TextDecoration;
+}
+
 export interface Project {
   aspectRatio: AspectRatio;
   fps: number;
@@ -54,6 +79,8 @@ export interface Project {
   photos: Readonly<Record<string, Photo>>;
   slides: readonly Slide[];
   effects: Effects;
+  /** 重ねるテキスト。後ろのものほど手前に描く */
+  texts: readonly TextOverlay[];
 }
 
 export interface Size {
