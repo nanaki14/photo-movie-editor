@@ -63,6 +63,11 @@ interface ProjectActions {
   addText: () => string;
   updateText: (textId: string, patch: Partial<TextOverlayFields>) => void;
   removeText: (textId: string) => void;
+  /**
+   * テキストを動かす（プレビューでのドラッグ）。
+   * 同じ `gestureId` の移動は、途中で手を止めても 1 回の操作として元に戻せる。
+   */
+  moveText: (textId: string, x: number, y: number, gestureId: string) => void;
   selectText: (textId: string | null) => void;
   undo: () => void;
   redo: () => void;
@@ -81,11 +86,11 @@ export const projectStore = createStore<ProjectStore>()((set, get) => {
    * プロジェクトの変更を履歴に記録する。
    * `key` が同じ変更（スライダーの連続した操作など）は、元に戻すときに 1 回の操作として扱う。
    */
-  const update = (change: (project: Project) => Project, key?: string) => {
+  const update = (change: (project: Project) => Project, key?: string, mergeWindowMs?: number) => {
     const state = get();
     const next = change(state.project);
     if (next === state.project) return;
-    set(applyHistory(state, commit(state.history, next, { key, now: Date.now() })));
+    set(applyHistory(state, commit(state.history, next, { key, now: Date.now(), mergeWindowMs })));
   };
 
   const initial = createProject();
@@ -139,6 +144,8 @@ export const projectStore = createStore<ProjectStore>()((set, get) => {
     updateText: (textId, patch) =>
       update((p) => updateText(p, textId, patch), textKey(textId, patch)),
     removeText: (textId) => update((p) => removeText(p, textId)),
+    moveText: (textId, x, y, gestureId) =>
+      update((p) => updateText(p, textId, { x, y }), `move-text:${gestureId}`, Infinity),
     selectText: (textId) => set({ selectedTextId: textId }),
 
     undo: () => {

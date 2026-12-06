@@ -5,6 +5,7 @@ import { createProgram, getUniformLocation, parseHexColor } from "./gl.ts";
 import { computeFitRect, getMotionScale, scaleRectFromCenter } from "./layout.ts";
 import fragmentSource from "./shaders/composite.frag.glsl?raw";
 import vertexSource from "./shaders/fullscreen.vert.glsl?raw";
+import type { TextBounds } from "./textLayout.ts";
 import { TextLayer } from "./TextLayer.ts";
 
 export type RenderTarget = HTMLCanvasElement | OffscreenCanvas;
@@ -119,6 +120,11 @@ export class FrameRenderer {
     }
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** 直前に描いたテキストの範囲（描いた順、後ろほど手前） */
+  getTextBounds(): readonly TextBounds[] {
+    return this.#textLayer.bounds;
   }
 
   dispose(): void {

@@ -9,6 +9,7 @@ import { projectStore, useProjectStore } from "../projectStore.ts";
 import { fitCanvasSize } from "./canvasSize.ts";
 import { playbackStore } from "./playbackStore.ts";
 import { PreviewErrorBoundary } from "./PreviewErrorBoundary.tsx";
+import { attachTextDrag } from "./textDrag.ts";
 
 export function PreviewCanvas() {
   return (
@@ -68,6 +69,8 @@ function PreviewSurface() {
     });
     observer.observe(container);
 
+    const detachTextDrag = attachTextDrag(canvas, () => renderer?.getTextBounds() ?? []);
+
     const markDirty = () => {
       dirty = true;
     };
@@ -116,6 +119,7 @@ function PreviewSurface() {
     return () => {
       cancelAnimationFrame(frameId);
       observer.disconnect();
+      detachTextDrag();
       unsubscribeProject();
       unsubscribePlayback();
       canvas.removeEventListener("webglcontextlost", handleContextLost);
@@ -149,6 +153,8 @@ const styles = stylex.create({
   },
   canvas: {
     display: "block",
+    // テキストのドラッグ中に、タッチ操作でページがスクロールしないようにする
+    touchAction: "none",
     backgroundColor: "#000",
     boxShadow: "0 8px 32px rgba(0, 0, 0, 0.5)",
   },

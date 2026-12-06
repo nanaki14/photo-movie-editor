@@ -6,6 +6,7 @@ import {
   layoutTextBlock,
   LINE_HEIGHT,
   splitLines,
+  toTextBounds,
 } from "./textLayout.ts";
 
 describe("layoutTextBlock", () => {
@@ -70,5 +71,20 @@ describe("その他", () => {
   it("太さと大きさを font 文字列に含める", () => {
     expect(buildFont({ font: "mincho", bold: true }, 48)).toMatch(/^700 48px "Hiragino Mincho/);
     expect(buildFont({ font: "gothic", bold: false }, 20)).toMatch(/^400 20px "Hiragino Sans"/);
+  });
+});
+
+describe("toTextBounds", () => {
+  it("描いた範囲を出力枠を 1 とした座標にする", () => {
+    const frame = { width: 1000, height: 2000 };
+    const layout = layoutTextBlock({ x: 0.5, y: 0.5, fontSize: 100 }, 1, 200, {
+      width: 1080,
+      height: 1920,
+    });
+    const bounds = toTextBounds("t", { ...layout, centerX: 500, centerY: 1000 }, frame);
+    expect(bounds.x).toBeCloseTo(0.4);
+    expect(bounds.width).toBeCloseTo(0.2);
+    expect(bounds.y).toBeCloseTo((1000 - layout.blockHeight / 2) / 2000);
+    expect(bounds.extentWidth).toBeGreaterThan(bounds.width);
   });
 });

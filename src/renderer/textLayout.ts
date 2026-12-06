@@ -40,10 +40,33 @@ export interface TextBlockLayout {
   /** 文字の大きさ（描画解像度のピクセル） */
   fontPx: number;
   lineHeight: number;
-  /** テキスト全体の中心 */
+  /** テキスト全体の中心（出力枠に収まるようにずらしたあと） */
   centerX: number;
+  centerY: number;
   /** 1 行目の中心の y 座標 */
   firstLineY: number;
+  /** 文字の部分の大きさ */
+  blockWidth: number;
+  blockHeight: number;
+  /** 縁取りや影の余白を含めた大きさ。出力枠に収める判定に使う */
+  extentWidth: number;
+  extentHeight: number;
+}
+
+/**
+ * 描いたテキストの範囲。出力枠の左上を (0, 0)、右下を (1, 1) とする座標。
+ * プレビューでテキストをつかんで動かすときの当たり判定に使う。
+ */
+export interface TextBounds {
+  id: string;
+  /** 文字の部分の範囲 */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** 縁取りや影の余白を含めた大きさ */
+  extentWidth: number;
+  extentHeight: number;
 }
 
 /**
@@ -61,13 +84,37 @@ export function layoutTextBlock(
   const blockHeight = lineHeight * lineCount;
 
   const padding = fontPx * EDGE_PADDING_RATIO * 2;
-  const centerX = clampCenter(text.x * frame.width, blockWidth + padding, frame.width);
-  const centerY = clampCenter(text.y * frame.height, blockHeight + padding, frame.height);
+  const extentWidth = blockWidth + padding;
+  const extentHeight = blockHeight + padding;
+  const centerX = clampCenter(text.x * frame.width, extentWidth, frame.width);
+  const centerY = clampCenter(text.y * frame.height, extentHeight, frame.height);
   return {
     fontPx,
     lineHeight,
     centerX,
+    centerY,
     firstLineY: centerY - blockHeight / 2 + lineHeight / 2,
+    blockWidth,
+    blockHeight,
+    extentWidth,
+    extentHeight,
+  };
+}
+
+/** 配置を、出力枠を 1 とした座標の範囲にする */
+export function toTextBounds(
+  id: string,
+  layout: TextBlockLayout,
+  frame: { width: number; height: number },
+): TextBounds {
+  return {
+    id,
+    x: (layout.centerX - layout.blockWidth / 2) / frame.width,
+    y: (layout.centerY - layout.blockHeight / 2) / frame.height,
+    width: layout.blockWidth / frame.width,
+    height: layout.blockHeight / frame.height,
+    extentWidth: layout.extentWidth / frame.width,
+    extentHeight: layout.extentHeight / frame.height,
   };
 }
 
@@ -83,7 +130,11 @@ export function getOutlineColor(color: string): string {
   return luma > 0.5 ? "#000000" : "#ffffff";
 }
 
-function clampCenter(center: number, size: number, frameSize: number): number {
+/**
+ * 大きさ `size` のものの中心を、`frameSize` の枠に収まる範囲に丸める（枠より大きければ中央）。
+ * 単位はそろっていれば何でもよい。
+ */
+export function clampCenter(center: number, size: number, frameSize: number): number {
   if (size >= frameSize) return frameSize / 2;
   return Math.min(frameSize - size / 2, Math.max(size / 2, center));
 }
