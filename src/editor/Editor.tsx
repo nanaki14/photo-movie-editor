@@ -96,12 +96,18 @@ export function Editor() {
 
       <PanelTabBar value={panelTab} onChange={setPanelTab} />
 
-      {/* 広い画面では中身をそのまま外側のグリッドに並べ、スマホでは下部のスクロールするパネルにする */}
+      {/* 広い画面では中身をそのまま外側のグリッドに並べ、スマホでは下部のスクロールするパネルにする。
+          フォーカスの順は広い画面の見た目（設定 → 写真の一覧）に合わせ、スマホでは order で写真の一覧を先に出す */}
       <div {...stylex.props(styles.panel)}>
+        <Inspector inert={restoring} activeTab={panelTab} />
+
         <section
           aria-label="写真"
           inert={restoring}
-          {...stylex.props(styles.timeline, panelTab !== "photos" && styles.hiddenOnCompact)}
+          {...stylex.props(
+            styles.timeline,
+            panelTab !== "photos" && styles.timelineHiddenOnCompact,
+          )}
         >
           <div {...stylex.props(styles.timelineHeader)}>
             <PhotoImportButton onFiles={(files) => void importFiles(files)} />
@@ -123,8 +129,6 @@ export function Editor() {
           </div>
           <Timeline />
         </section>
-
-        <Inspector inert={restoring} activeTab={panelTab} />
       </div>
     </div>
   );
@@ -165,6 +169,13 @@ const styles = stylex.create({
     overscrollBehavior: "contain",
     paddingBottom: "env(safe-area-inset-bottom)",
     backgroundColor: colors.surface,
+  },
+  // StyleX は同じプロパティを後のスタイルで丸ごと置き換えるため、既定の display: grid も書いておく
+  timelineHiddenOnCompact: {
+    display: {
+      default: "grid",
+      [breakpoints.compact]: "none",
+    },
   },
   hiddenOnCompact: {
     display: {
@@ -239,6 +250,11 @@ const styles = stylex.create({
   },
   timeline: {
     gridArea: "timeline",
+    order: {
+      default: null,
+      [breakpoints.compact]: -1,
+    },
+    flexShrink: 0,
     minWidth: 0,
     display: "grid",
     gap: space.md,

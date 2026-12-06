@@ -63,7 +63,13 @@ test("スマホでは入力欄の文字を 16px にする（iOS でフォーカ�
 });
 
 test("広い画面に戻すと、タブを隠してすべての設定を並べる", async ({ page }) => {
+  // 写真以外のタブを選んだまま広げても、写真の一覧の並びが崩れない
+  await page
+    .getByRole("navigation", { name: "表示する設定" })
+    .getByRole("button", { name: "テキスト" })
+    .click();
   await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole("region", { name: "写真", exact: true })).toHaveCSS("display", "grid");
   await expect(page.getByRole("navigation", { name: "表示する設定" })).toBeHidden();
   await expect(page.getByRole("list", { name: "タイムライン" })).toBeVisible();
   await expect(page.getByRole("button", { name: "テキストを追加" })).toBeVisible();

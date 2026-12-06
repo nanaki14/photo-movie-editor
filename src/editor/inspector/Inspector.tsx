@@ -31,6 +31,8 @@ const styles = stylex.create({
   root: {
     gridArea: "inspector",
     minHeight: 0,
+    // スマホのパネル（縦の flex）の中で縮まず、パネル側がスクロールするようにする
+    flexShrink: 0,
     overflowY: {
       default: "auto",
       // スマホでは外側のパネルがスクロールする
