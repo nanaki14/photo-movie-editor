@@ -26,8 +26,9 @@ describe("layoutTextBlock", () => {
 
   it("はみ出す位置は出力枠の内側へずらす", () => {
     const layout = layoutTextBlock({ x: 0, y: 1, fontSize: 100 }, 1, 300, frame);
-    expect(layout.centerX).toBe(150);
-    expect(layout.firstLineY).toBeCloseTo(1920 - (100 * LINE_HEIGHT) / 2);
+    // 縁取りや影の分（文字の大きさの 15%）も内側に空ける
+    expect(layout.centerX).toBeCloseTo(150 + 15);
+    expect(layout.firstLineY).toBeCloseTo(1920 - (100 * LINE_HEIGHT) / 2 - 15);
   });
 
   it("枠より大きいテキストは中央に置く", () => {

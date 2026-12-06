@@ -11,6 +11,8 @@ export const LINE_HEIGHT = 1.3;
 export const OUTLINE_WIDTH_RATIO = 0.12;
 export const SHADOW_BLUR_RATIO = 0.12;
 export const SHADOW_OFFSET_RATIO = 0.03;
+/** 出力枠の内側へずらすときに、縁取りや影が切れないよう空ける余白 */
+const EDGE_PADDING_RATIO = OUTLINE_WIDTH_RATIO + SHADOW_OFFSET_RATIO;
 
 /** Web フォントは読み込まず、端末に入っている日本語フォントを使う */
 const FONT_STACKS: Readonly<Record<TextFont, string>> = {
@@ -46,7 +48,7 @@ export interface TextBlockLayout {
 
 /**
  * テキスト全体の配置を決める。
- * 中心を (x, y) に置き、はみ出す場合は出力枠に収まるようにずらす（枠より大きい場合は中央に置く）。
+ * 中心を (x, y) に置き、縁取りや影も含めてはみ出す場合は出力枠に収まるようにずらす（枠より大きい場合は中央に置く）。
  */
 export function layoutTextBlock(
   text: Pick<TextOverlay, "x" | "y" | "fontSize">,
@@ -58,8 +60,9 @@ export function layoutTextBlock(
   const lineHeight = fontPx * LINE_HEIGHT;
   const blockHeight = lineHeight * lineCount;
 
-  const centerX = clampCenter(text.x * frame.width, blockWidth, frame.width);
-  const centerY = clampCenter(text.y * frame.height, blockHeight, frame.height);
+  const padding = fontPx * EDGE_PADDING_RATIO * 2;
+  const centerX = clampCenter(text.x * frame.width, blockWidth + padding, frame.width);
+  const centerY = clampCenter(text.y * frame.height, blockHeight + padding, frame.height);
   return {
     fontPx,
     lineHeight,
