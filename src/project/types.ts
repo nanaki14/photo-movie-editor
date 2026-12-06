@@ -25,6 +25,27 @@ export interface Slide {
   fit: FitMode;
 }
 
+/**
+ * 動画全体にかけるエフェクト。すべて GLSL で実装する（docs/adr/0001-video-export.md）。
+ * 値の範囲は `EFFECT_RANGES`、何もしない値は `NEUTRAL_EFFECTS`（src/project/effects.ts）。
+ */
+export interface Effects {
+  /** 明るさ（露出）。-1〜1、±1 で 1 段 */
+  brightness: number;
+  /** コントラスト。-1〜1 */
+  contrast: number;
+  /** 彩度。-1（モノクロ）〜1 */
+  saturation: number;
+  /** 色温度。-1（寒色）〜1（暖色） */
+  temperature: number;
+  /** 周辺減光の強さ。0〜1 */
+  vignette: number;
+  /** フィルムグレインの強さ。0〜1 */
+  grain: number;
+  /** 粒の大きさ。短辺 1080px のときのピクセル数 */
+  grainSize: number;
+}
+
 export interface Project {
   aspectRatio: AspectRatio;
   fps: number;
@@ -32,6 +53,7 @@ export interface Project {
   backgroundColor: string;
   photos: Readonly<Record<string, Photo>>;
   slides: readonly Slide[];
+  effects: Effects;
 }
 
 export interface Size {

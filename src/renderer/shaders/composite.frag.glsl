@@ -10,6 +10,73 @@ uniform bool u_hasPhoto;
 uniform vec4 u_photoRect;
 uniform vec3 u_background;
 
+// エフェクト（値の意味と範囲は src/project/effects.ts）
+uniform float u_brightness;
+uniform float u_contrast;
+uniform float u_saturation;
+uniform float u_temperature;
+uniform float u_vignette;
+uniform float u_grain;
+uniform float u_grainSize;
+// 短辺 1080px を 1 とした描画解像度の倍率。粒の大きさを解像度によらずそろえる
+uniform float u_pixelScale;
+// フレームごとに変わる乱数の種。同じ時刻なら同じ値になる
+uniform uint u_seed;
+
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+vec3 srgbToLinear(vec3 c) {
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
+
+vec3 linearToSrgb(vec3 c) {
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+
+// PCG 系の整数ハッシュ。sin を使うハッシュと違い、GPU による精度の差が出ない
+uvec3 pcg3d(uvec3 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  return v;
+}
+
+// 明るさ・色温度・彩度はリニア空間で、コントラストは知覚的に均等な sRGB 空間で調整する
+vec3 adjustColor(vec3 color) {
+  vec3 linear = srgbToLinear(color);
+  linear *= exp2(u_brightness);
+  linear *= vec3(1.0 + 0.2 * u_temperature, 1.0, 1.0 - 0.2 * u_temperature);
+  float luma = dot(linear, LUMA);
+  linear = max(mix(vec3(luma), linear, 1.0 + u_saturation), 0.0);
+
+  color = linearToSrgb(min(linear, 1.0));
+  color = (color - 0.5) * (1.0 + u_contrast) + 0.5;
+  return clamp(color, 0.0, 1.0);
+}
+
+float vignette(vec2 position) {
+  // 中心 0、四隅 1 になる距離
+  float distance = length((position - 0.5) * 2.0) / sqrt(2.0);
+  return 1.0 - u_vignette * smoothstep(0.35, 1.0, distance);
+}
+
+vec3 addGrain(vec3 color) {
+  float cellSize = max(1.0, u_grainSize * u_pixelScale);
+  uvec2 cell = uvec2(floor(gl_FragCoord.xy / cellSize));
+  uvec3 hash = pcg3d(uvec3(cell, u_seed));
+  // 2 つの一様乱数の和で、0 付近に集まるノイズにする（-0.5〜0.5）
+  float noise = (float(hash.x >> 8u) + float(hash.y >> 8u)) / 33554432.0 - 0.5;
+  // 暗部と明部では粒を弱め、中間調で目立たせる
+  float luma = dot(color, LUMA);
+  float weight = 1.0 - pow(abs(luma * 2.0 - 1.0), 2.0) * 0.6;
+  return clamp(color + noise * u_grain * 0.35 * weight, 0.0, 1.0);
+}
+
 void main() {
   vec3 color = u_background;
 
@@ -19,6 +86,10 @@ void main() {
       color = texture(u_photo, uv).rgb;
     }
   }
+
+  color = adjustColor(color);
+  color *= vignette(v_position);
+  if (u_grain > 0.0) color = addGrain(color);
 
   outColor = vec4(color, 1.0);
 }
