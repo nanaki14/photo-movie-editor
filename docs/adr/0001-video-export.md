@@ -31,7 +31,7 @@
 
 ### Remotion のライセンスとテレメトリー
 
-- 個人（商用含む）、従業員 3 人以下の営利組織、非営利団体は無料。4 人以上は Company License が必要（[LICENSE.md](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md)、[FAQ](https://www.remotion.dev/docs/license/faq)）。Remotion 5.0 でライセンスの改定が検討されている。
+- 個人（商用含む）、従業員 3 人以下の営利組織、非営利団体は無料。4 人以上は Company License が必要（[LICENSE.md](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md)、[FAQ](https://www.remotion.dev/docs/license/faq)）。Remotion 5.0 に向けたライセンス改定の PR が出ている（未マージ）。
 - `renderMediaOnWeb()` は**テレメトリーを必ず送信し、無効にできない**。送信内容はドメイン、エンドユーザーの IP アドレス、書き出しの成否。プライバシーポリシーへの記載が求められている（[Telemetry](https://www.remotion.dev/docs/telemetry)）。
 
 ### WebCodecs と Mediabunny
@@ -60,7 +60,7 @@
 1. **主要なエフェクトが canvas 描画になる。** ノイズと色味は WebGL シェーダーで描くのが自然で、その時点で Remotion の「DOM を動画にする」部分はほとんど使わない。Remotion もエンコードには同じ Mediabunny を使っており、A はその下の層を直接使う形になる。
 2. **Safari で同じ見た目を出しやすい。** B で CSS filter を使うと Safari の書き出しで効かない。A はシェーダーなのでブラウザ間の差が出にくい。
 3. **外部通信をゼロにできる。** 「バックエンドを持たない」方針に対して、B は書き出しのたびにエンドユーザーの IP をテレメトリーとして送る。
-4. **ライセンスの前提が変わっても影響を受けない。** 個人開発のうちは B も無料だが、体制が変わると有料になり、5.0 で改定も予定されている。
+4. **ライセンスの前提が変わっても影響を受けない。** 個人開発のうちは B も無料だが、体制が変わると有料になり、5.0 に向けた改定も検討されている。
 
 A のコストとして、再生ループ・シーク、canvas でのテキスト描画（折り返し・縁取り・影）を自前で作る必要がある。写真のスライドショーという用途なら規模は大きくない、と見込んでいる。
 

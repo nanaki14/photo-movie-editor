@@ -24,7 +24,7 @@ src/
 └── global.css    # リセット CSS（StyleX の出力先 CSS アセットも兼ねる）
 ```
 
-実装に合わせて、次のように分ける想定。
+実装に合わせて、次のように分ける想定（[ADR 0001](adr/0001-video-export.md) の推奨案 A を採用した場合。B なら `renderer/` は Remotion のコンポジションになり、`export/` は Remotion の API 呼び出しに置き換わる）。
 
 ```
 src/
@@ -48,7 +48,7 @@ src/
 
 この方針は、書き出しを自前の canvas で行うか Remotion に任せるかに関係なく守る（[ADR 0001](adr/0001-video-export.md)）。
 
-### 描画・書き出し層は React から切り離す
+### 描画・書き出し層は React から切り離す（ADR 0001 で A を採用した場合）
 
 `src/renderer/` と `src/export/` はプレーンな TypeScript にする。React 側は canvas の生成・破棄と、再生位置などの状態を渡すだけにする。編集操作のたびに React の再レンダリングで描画ループを作り直さないためと、書き出しを Web Worker に移せる余地を残すためである。
 
