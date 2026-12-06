@@ -8,6 +8,9 @@ import {
   SHADOW_BLUR_RATIO,
   SHADOW_OFFSET_RATIO,
   splitLines,
+  toTextBounds,
+  type TextBlockLayout,
+  type TextBounds,
 } from "./textLayout.ts";
 
 /**
@@ -21,6 +24,7 @@ export class TextLayer {
   #context: OffscreenCanvasRenderingContext2D | null = null;
   #texture: WebGLTexture | null = null;
   #key = "";
+  #bounds: readonly TextBounds[] = [];
 
   constructor(gl: WebGL2RenderingContext) {
     this.#gl = gl;
@@ -29,14 +33,21 @@ export class TextLayer {
   /** `texts` を描いたテクスチャを返す。描くものがなければ null */
   update(texts: readonly TextOverlay[], width: number, height: number): WebGLTexture | null {
     const visible = texts.filter((text) => hasVisibleText(text.text));
-    if (visible.length === 0) return null;
+    if (visible.length === 0) {
+      // 範囲と一緒にキャッシュも捨てる（次に描くときに範囲を作り直す）
+      this.#bounds = [];
+      this.#key = "";
+      return null;
+    }
 
     const key = JSON.stringify([width, height, visible]);
     if (key === this.#key && this.#texture) return this.#texture;
 
     const context = this.#getContext(width, height);
     context.clearRect(0, 0, width, height);
-    for (const text of visible) drawText(context, text, width, height);
+    this.#bounds = visible.map((text) =>
+      toTextBounds(text.id, drawText(context, text, width, height), { width, height }),
+    );
 
     const gl = this.#gl;
     this.#texture ??= gl.createTexture();
@@ -56,12 +67,18 @@ export class TextLayer {
     return this.#texture;
   }
 
+  /** 直前に描いたテキストの範囲（描いた順） */
+  get bounds(): readonly TextBounds[] {
+    return this.#bounds;
+  }
+
   dispose(): void {
     if (this.#texture) this.#gl.deleteTexture(this.#texture);
     this.#texture = null;
     this.#canvas = null;
     this.#context = null;
     this.#key = "";
+    this.#bounds = [];
   }
 
   #getContext(width: number, height: number): OffscreenCanvasRenderingContext2D {
@@ -84,7 +101,7 @@ function drawText(
   text: TextOverlay,
   width: number,
   height: number,
-): void {
+): TextBlockLayout {
   const lines = splitLines(text.text);
   // 先に大きさを決めるため、基準サイズで測ってから倍率を掛ける
   const { fontPx: provisionalPx } = layoutTextBlock(text, lines.length, 0, { width, height });
@@ -118,4 +135,5 @@ function drawText(
     context.fillText(line, layout.centerX, layout.firstLineY + layout.lineHeight * i);
   });
   context.restore();
+  return layout;
 }

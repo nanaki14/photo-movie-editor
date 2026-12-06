@@ -161,6 +161,20 @@ describe("projectStore の元に戻す・やり直す", () => {
 });
 
 describe("projectStore のテキスト", () => {
+  it("1 回のドラッグでの移動は、途中で手を止めても 1 回で元に戻る", () => {
+    loadTwoSlides();
+    const id = store().addText();
+    store().moveText(id, 0.3, 0.3, "drag-1");
+    vi.advanceTimersByTime(5000);
+    store().moveText(id, 0.2, 0.2, "drag-1");
+    store().moveText(id, 0.6, 0.6, "drag-2");
+
+    store().undo();
+    expect(store().project.texts[0]).toMatchObject({ x: 0.2, y: 0.2 });
+    store().undo();
+    expect(store().project.texts[0]).toMatchObject({ x: 0.5, y: 0.85 });
+  });
+
   it("追加したテキストを選択し、削除すると選択を解除する", () => {
     loadTwoSlides();
     const id = store().addText();
