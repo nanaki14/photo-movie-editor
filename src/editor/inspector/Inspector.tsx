@@ -6,9 +6,9 @@ import { SlideSettings } from "./SlideSettings.tsx";
 import { TextSettings } from "./TextSettings.tsx";
 
 /** 右側の設定パネル */
-export function Inspector() {
+export function Inspector({ inert = false }: { inert?: boolean }) {
   return (
-    <aside aria-label="設定" {...stylex.props(styles.root)}>
+    <aside aria-label="設定" inert={inert} {...stylex.props(styles.root)}>
       <ProjectSettings />
       <SlideSettings />
       <TextSettings />
