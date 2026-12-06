@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { breakpoints } from "../../ui/breakpoints.stylex.ts";
 import { colors } from "../../ui/tokens.stylex.ts";
 import {
   usePersistenceNotice,
@@ -29,7 +30,10 @@ export function SaveStatus() {
           {notice}
         </span>
       )}
-      <span role="status" {...stylex.props(styles.root, isProblem && styles.problem)}>
+      <span
+        role="status"
+        {...stylex.props(styles.root, isProblem ? styles.problem : styles.visuallyHiddenOnCompact)}
+      >
         {MESSAGES[status]}
       </span>
     </>
@@ -43,5 +47,29 @@ const styles = stylex.create({
   },
   problem: {
     color: colors.danger,
+  },
+  // スマホでは場所を取るため、問題がないときの表示は読み上げだけにする
+  visuallyHiddenOnCompact: {
+    position: {
+      default: null,
+      [breakpoints.compact]: "absolute",
+    },
+    width: {
+      default: null,
+      [breakpoints.compact]: 1,
+    },
+    height: {
+      default: null,
+      [breakpoints.compact]: 1,
+    },
+    overflow: {
+      default: null,
+      [breakpoints.compact]: "hidden",
+    },
+    clipPath: {
+      default: null,
+      [breakpoints.compact]: "inset(50%)",
+    },
+    whiteSpace: "nowrap",
   },
 });

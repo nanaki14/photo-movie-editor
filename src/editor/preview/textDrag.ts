@@ -46,9 +46,14 @@ export function snapToTargets(value: number, targets: readonly number[], distanc
 
 /** 中心が吸い付く位置にちょうど重なっていれば、その補助線を返す */
 export function getSnapGuides(center: NormalizedPoint): SnapGuides {
-  const match = (value: number, targets: readonly number[]) =>
-    targets.find((target) => Math.abs(target - value) < 1e-9) ?? null;
-  return { x: match(center.x, SNAP_TARGETS.x), y: match(center.y, SNAP_TARGETS.y) };
+  return {
+    x: findMatchingTarget(center.x, SNAP_TARGETS.x),
+    y: findMatchingTarget(center.y, SNAP_TARGETS.y),
+  };
+}
+
+function findMatchingTarget(value: number, targets: readonly number[]): number | null {
+  return targets.find((target) => Math.abs(target - value) < 1e-9) ?? null;
 }
 
 /** `point` にあるテキストのうち、いちばん手前（後に描いたもの）を返す */

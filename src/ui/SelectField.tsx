@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
 import { colors, radius, space } from "./tokens.stylex.ts";
+import { breakpoints } from "./breakpoints.stylex.ts";
 
 interface SelectFieldProps<T extends string> {
   label: string;
@@ -49,7 +50,10 @@ const styles = stylex.create({
     fontSize: 12,
   },
   select: {
-    minHeight: 28,
+    minHeight: {
+      default: 28,
+      [breakpoints.compact]: 40,
+    },
     paddingInline: space.sm,
     borderWidth: 1,
     borderStyle: "solid",
@@ -58,6 +62,10 @@ const styles = stylex.create({
     backgroundColor: colors.background,
     color: colors.text,
     fontFamily: "inherit",
-    fontSize: 12,
+    // iOS Safari は 16px 未満の入力欄にフォーカスすると画面を拡大するため、スマホでは 16px にする
+    fontSize: {
+      default: 12,
+      [breakpoints.compact]: 16,
+    },
   },
 });
