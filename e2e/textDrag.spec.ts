@@ -68,3 +68,34 @@ test("出力枠の外まで引っぱっても、テキストは枠の中に収�
   expect(value).toBeGreaterThan(0.85);
   expect(value).toBeLessThan(1);
 });
+
+test("中央や下の位置に近づけると吸い付き、補助線が出る。Alt を押すと吸い付かない", async ({
+  page,
+}) => {
+  const box = (await page.getByLabel("プレビュー").boundingBox())!;
+  const at = (p: { x: number; y: number }) =>
+    [box.x + box.width * p.x, box.y + box.height * p.y] as const;
+  const guides = page.locator("[data-snap-guide]");
+
+  // 中心から右へ 4px、「下」の位置（85%）の 4px 上まで動かす
+  await page.mouse.move(...at({ x: 0.5, y: 0.5 }));
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5 + 4, box.y + box.height * 0.85 - 4, { steps: 8 });
+  await expect(page.locator('[data-snap-guide="vertical"]')).toBeVisible();
+  await expect(page.locator('[data-snap-guide="horizontal"]')).toBeVisible();
+  await page.mouse.up();
+  await expect(guides).toHaveCount(0);
+  expect(Number(await page.getByLabel("横の位置").inputValue())).toBe(0.5);
+  expect(Number(await page.getByLabel("縦の位置").inputValue())).toBe(0.85);
+
+  // Alt を押したままなら、同じ動かし方でも吸い付かない
+  await page.mouse.move(...at({ x: 0.5, y: 0.85 }));
+  await page.keyboard.down("Alt");
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5 + 4, box.y + box.height * 0.5 - 4, { steps: 8 });
+  await expect(guides).toHaveCount(0);
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  expect(Number(await page.getByLabel("横の位置").inputValue())).toBeGreaterThan(0.5);
+  expect(Number(await page.getByLabel("縦の位置").inputValue())).toBeLessThan(0.5);
+});
