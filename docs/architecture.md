@@ -10,32 +10,64 @@
 | 型チェック             | TypeScript 7                                            | `tsc -b`（tsconfig は app / node の project references 構成）  |
 | Lint                   | [oxlint](https://oxc.rs/docs/guide/usage/linter.html)   | 設定: `.oxlintrc.json`                                         |
 | フォーマット           | [oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) | 設定: `.oxfmtrc.json`                                          |
+| 状態管理               | [zustand](https://zustand.docs.pmnd.rs/)                | React の外（描画ループ）からも読めるよう vanilla ストアで使う  |
+| 単体テスト             | [Vitest](https://vitest.dev/)                           | `src/**/*.test.ts`                                             |
+| E2E テスト             | [Playwright](https://playwright.dev/)                   | インストール済みの Google Chrome で本番ビルドを確認する        |
 | パッケージマネージャー | pnpm                                                    | バージョンは `package.json` の `packageManager` で固定         |
 | 描画・エフェクト       | WebGL2 + GLSL ES 3.00                                   | フィルター類を含むエフェクトはすべて GLSL                      |
 | 動画の書き出し         | WebCodecs + [Mediabunny](https://mediabunny.dev/)       | [ADR 0001](adr/0001-video-export.md)。導入は書き出し実装時     |
 
 ## ディレクトリ構成
 
-現在はプレースホルダーのみ。
-
 ```
 src/
-├── main.tsx      # エントリーポイント
-├── App.tsx       # ルートコンポーネント（現在はプレースホルダー）
-└── global.css    # リセット CSS（StyleX の出力先 CSS アセットも兼ねる）
+├── main.tsx                # エントリーポイント
+├── app/                    # アプリの組み立て（ルートコンポーネント、グローバル CSS）
+├── project/                # データモデルと純粋な操作。React・DOM に依存しない
+│   ├── types.ts            #   Project / Slide / Photo などの型
+│   ├── constants.ts        #   秒数の範囲、出力解像度などの定数
+│   ├── operations.ts       #   プロジェクトを変更する純粋関数（新しいオブジェクトを返す）
+│   └── timeline.ts         #   合計時間、時刻 t のスライドなどの計算
+├── renderer/               # 時刻 t のフレームを WebGL2 で描く層。React に依存しない
+│   ├── FrameRenderer.ts
+│   ├── layout.ts           #   cover / contain の配置計算
+│   ├── gl.ts               #   WebGL のヘルパー
+│   └── shaders/            #   GLSL（`?raw` で読み込む）
+├── export/                 # フレームを動画にエンコードする層。React に依存しない（書き出しの実装時に追加）
+├── editor/                 # エディタ UI（React）とその状態
+│   ├── Editor.tsx          #   画面全体のレイアウト
+│   ├── projectStore.ts     #   編集中のプロジェクトのストア（zustand）
+│   ├── photoDecoder.ts     #   画像ファイル → ImageBitmap
+│   ├── preview/            #   プレビュー canvas、再生状態、再生コントロール
+│   └── timeline/           #   写真の追加、スライド一覧
+└── ui/                     # ドメインを知らない汎用 UI 部品と StyleX のデザイントークン
+e2e/                        # Playwright の E2E テスト
 ```
 
-実装に合わせて、次のように分ける想定。
+### 依存の向き
 
 ```
-src/
-├── project/      # プロジェクトのデータモデル（写真・秒数・テキスト・エフェクト）と操作
-├── renderer/     # 「時刻 t のフレーム」を WebGL2 で描く層。React に依存しない
-│   └── shaders/  # GLSL（`?raw` で読み込む）
-├── export/       # フレームを動画ファイルにエンコードする層。React に依存しない
-├── editor/       # エディタ UI（React）。タイムライン、プレビュー、各種パネル
-└── ...
+app → editor → export → renderer → project
+         └──────────────────────────→ ui
 ```
+
+- 矢印の向きにだけ import できる（`editor` は `export`・`renderer`・`project`・`ui` を使える）。逆向きの import はしない。
+- `project`・`renderer`・`export` は React・zustand・StyleX に依存しない。Web Worker やテストからそのまま使えるようにするためである。
+- `ui` はドメイン（`project` など）を知らない汎用部品に限る。
+- これらは `.oxlintrc.json` の `no-restricted-imports`（`overrides`）で検査している。違反すると `pnpm lint` が失敗する。
+
+### 置き場所のルール
+
+- 新しい機能は、まず「どの層の責務か」で置き場所を決める。UI の機能は `editor/` の下に機能ごとのディレクトリ（`preview/`、`timeline/` など）を作る。
+- `utils/`・`helpers/`・`common/` のような何でも入るディレクトリは作らない。関数は使う層の中に、内容が分かる名前のファイルで置く。
+- 単体テストは対象ファイルの隣に `*.test.ts` として置く（Vitest、`src/**/*.test.ts`）。対象は React・DOM に依存しないロジック。UI と描画結果は `e2e/` で確認する。
+- 写真の画素データ（`ImageBitmap`）はシリアライズできないため `Project` に入れず、`editor` のストアで `photoId` をキーに持つ。
+
+### 命名
+
+- React コンポーネントのファイルは `PascalCase.tsx`、クラスを公開するファイルは `PascalCase.ts`、それ以外は `camelCase.ts`。
+- StyleX の `defineVars` は `*.stylex.ts` に置く（StyleX の制約）。
+- import にはパスの拡張子（`.ts` / `.tsx`）を付ける。
 
 ## 設計方針
 

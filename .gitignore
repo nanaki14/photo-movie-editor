@@ -22,3 +22,7 @@ pnpm-debug.log*
 
 # Claude Code (personal settings)
 .claude/settings.local.json
+
+# Playwright
+playwright-report/
+test-results/

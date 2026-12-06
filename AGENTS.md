@@ -13,17 +13,21 @@
 
 ## 主要コマンド
 
-| コマンド                      | 内容                                                 |
-| ----------------------------- | ---------------------------------------------------- |
-| `pnpm dev`                    | 開発サーバー                                         |
-| `pnpm build`                  | 型チェック + 本番ビルド                              |
-| `pnpm preview`                | 本番ビルドの確認                                     |
-| `pnpm typecheck`              | `tsc -b`                                             |
-| `pnpm lint` / `pnpm lint:fix` | oxlint                                               |
-| `pnpm fmt` / `pnpm fmt:check` | oxfmt                                                |
-| `pnpm check`                  | typecheck + lint + fmt:check（コミット前に実行する） |
+| コマンド                        | 内容                                                                |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `pnpm dev`                      | 開発サーバー                                                        |
+| `pnpm build`                    | 型チェック + 本番ビルド                                             |
+| `pnpm preview`                  | 本番ビルドの確認                                                    |
+| `pnpm typecheck`                | `tsc -b`                                                            |
+| `pnpm lint` / `pnpm lint:fix`   | oxlint                                                              |
+| `pnpm fmt` / `pnpm fmt:check`   | oxfmt                                                               |
+| `pnpm test` / `pnpm test:watch` | Vitest（単体テスト）                                                |
+| `pnpm test:e2e`                 | Playwright（本番ビルドを起動して E2E テスト。Google Chrome が必要） |
+| `pnpm check`                    | typecheck + lint + fmt:check + test（コミット前に実行する）         |
 
 ## 開発ルール
+
+- ディレクトリ構成と層の依存ルールは [docs/architecture.md](docs/architecture.md#ディレクトリ構成) に従う。層をまたぐ import の制限は `pnpm lint` で検査される。
 
 - 基本方針としてバックエンドを持たず、ブラウザで完結させる。写真やプロジェクトのデータを外部サーバーへ送る処理を追加する場合は、先に ADR で判断を残す。
 - プレビューと書き出しは同じ描画経路（`src/renderer/`）を使う。書き出し専用の描画処理を別に作らない。
@@ -31,7 +35,7 @@
 - フィルター類を含むエフェクトはすべて GLSL で実装する。CSS `filter` や Canvas 2D の `ctx.filter` は使わない。
 - 音声（BGM）は扱わない。
 - スタイルは StyleX（`stylex.create` / `stylex.props`）で書く。グローバル CSS はリセット用途の `src/global.css` に限る。
-- 描画・シェーダー・書き出しを変更したら、ビルドが通るだけで済ませず、ブラウザでプレビュー・書き出し結果・コンソールエラーを確認する。
+- 描画・シェーダー・書き出しを変更したら、ビルドが通るだけで済ませず、`pnpm test:e2e` で描画結果（画素の色）とコンソールエラーを確認する。
 - 技術選定など後から経緯を追いたい判断は `docs/adr/` に ADR として残す。
 
 ## ブランチ運用

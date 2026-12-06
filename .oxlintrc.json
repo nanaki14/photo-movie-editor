@@ -18,5 +18,131 @@
     "builtin": true,
     "browser": true
   },
-  "ignorePatterns": ["dist", "node_modules"]
+  "ignorePatterns": ["dist", "node_modules", "playwright-report", "test-results"],
+  "overrides": [
+    {
+      "files": ["src/project/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "react",
+                  "react/*",
+                  "react-dom",
+                  "react-dom/*",
+                  "zustand",
+                  "zustand/*",
+                  "@stylexjs/*",
+                  "**/renderer/**",
+                  "**/export/**",
+                  "**/editor/**",
+                  "**/ui/**",
+                  "**/app/**"
+                ],
+                "message": "src/project は他の層・React に依存させない（docs/architecture.md の依存ルール）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/renderer/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "react",
+                  "react/*",
+                  "react-dom",
+                  "react-dom/*",
+                  "zustand",
+                  "zustand/*",
+                  "@stylexjs/*",
+                  "**/export/**",
+                  "**/editor/**",
+                  "**/ui/**",
+                  "**/app/**"
+                ],
+                "message": "src/renderer は src/project 以外の層・React に依存させない（docs/architecture.md の依存ルール）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/export/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "react",
+                  "react/*",
+                  "react-dom",
+                  "react-dom/*",
+                  "zustand",
+                  "zustand/*",
+                  "@stylexjs/*",
+                  "**/editor/**",
+                  "**/ui/**",
+                  "**/app/**"
+                ],
+                "message": "src/export は React・UI 層に依存させない（docs/architecture.md の依存ルール）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/project/**",
+                  "**/renderer/**",
+                  "**/export/**",
+                  "**/editor/**",
+                  "**/app/**",
+                  "zustand",
+                  "zustand/*"
+                ],
+                "message": "src/ui はドメインを知らない汎用部品に限る（docs/architecture.md の依存ルール）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/editor/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/app/**"],
+                "message": "src/editor から src/app を参照しない（docs/architecture.md の依存ルール）"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }
