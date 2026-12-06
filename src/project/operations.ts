@@ -8,7 +8,16 @@ import {
 } from "./effects.ts";
 import { createTextOverlay, sanitizeTextPatch, type TextOverlayFields } from "./texts.ts";
 import { clampSlideDuration } from "./timeline.ts";
-import type { AspectRatio, Effects, FitMode, Photo, Project, Slide, TextOverlay } from "./types.ts";
+import type {
+  AspectRatio,
+  Effects,
+  FitMode,
+  Photo,
+  Project,
+  Slide,
+  SlideMotion,
+  TextOverlay,
+} from "./types.ts";
 
 export function createProject(): Project {
   return {
@@ -39,6 +48,7 @@ export function addPhotos(
       photoId: photo.id,
       duration: DEFAULT_SLIDE_DURATION,
       fit: "cover",
+      motion: "none",
     });
   }
 
@@ -94,6 +104,16 @@ export function setAllSlideDurations(project: Project, duration: number): Projec
 
 export function setSlideFit(project: Project, slideId: string, fit: FitMode): Project {
   return updateSlide(project, slideId, { fit });
+}
+
+export function setSlideMotion(project: Project, slideId: string, motion: SlideMotion): Project {
+  return updateSlide(project, slideId, { motion });
+}
+
+/** すべてのスライドの動きをそろえる */
+export function setAllSlideMotions(project: Project, motion: SlideMotion): Project {
+  if (project.slides.every((slide) => slide.motion === motion)) return project;
+  return { ...project, slides: project.slides.map((slide) => ({ ...slide, motion })) };
 }
 
 export function setAspectRatio(project: Project, aspectRatio: AspectRatio): Project {

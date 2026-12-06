@@ -8,17 +8,19 @@ import {
   removeSlide,
   removeText,
   setAllSlideDurations,
+  setAllSlideMotions,
   setAspectRatio,
   setBackgroundColor,
   setEffect,
   setEffects,
   setSlideDuration,
   setSlideFit,
+  setSlideMotion,
   updateText,
 } from "../project/operations.ts";
 import type { EffectKey } from "../project/effects.ts";
 import { createTextOverlay, type TextOverlayFields } from "../project/texts.ts";
-import type { AspectRatio, Effects, FitMode, Project } from "../project/types.ts";
+import type { AspectRatio, Effects, FitMode, Project, SlideMotion } from "../project/types.ts";
 import {
   commit,
   createHistory,
@@ -51,6 +53,8 @@ interface ProjectActions {
   setSlideDuration: (slideId: string, duration: number) => void;
   setAllSlideDurations: (duration: number) => void;
   setSlideFit: (slideId: string, fit: FitMode) => void;
+  setSlideMotion: (slideId: string, motion: SlideMotion) => void;
+  setAllSlideMotions: (motion: SlideMotion) => void;
   setAspectRatio: (aspectRatio: AspectRatio) => void;
   setBackgroundColor: (color: string) => void;
   setEffect: (key: EffectKey, value: number) => void;
@@ -120,6 +124,8 @@ export const projectStore = createStore<ProjectStore>()((set, get) => {
     setAllSlideDurations: (duration) =>
       update((p) => setAllSlideDurations(p, duration), "all-slide-durations"),
     setSlideFit: (slideId, fit) => update((p) => setSlideFit(p, slideId, fit)),
+    setSlideMotion: (slideId, motion) => update((p) => setSlideMotion(p, slideId, motion)),
+    setAllSlideMotions: (motion) => update((p) => setAllSlideMotions(p, motion)),
     setAspectRatio: (aspectRatio) => update((p) => setAspectRatio(p, aspectRatio)),
     setBackgroundColor: (color) => update((p) => setBackgroundColor(p, color), "background-color"),
     setEffect: (key, value) => update((p) => setEffect(p, key, value), `effect:${key}`),

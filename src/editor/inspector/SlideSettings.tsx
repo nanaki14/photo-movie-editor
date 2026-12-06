@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { MAX_SLIDE_DURATION, MIN_SLIDE_DURATION } from "../../project/constants.ts";
-import type { FitMode } from "../../project/types.ts";
+import type { FitMode, SlideMotion } from "../../project/types.ts";
+import { Button } from "../../ui/Button.tsx";
 import { RangeField } from "../../ui/RangeField.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { colors } from "../../ui/tokens.stylex.ts";
@@ -12,12 +13,19 @@ const FIT_OPTIONS: readonly { value: FitMode; label: string }[] = [
   { value: "contain", label: "全体を表示" },
 ];
 
+const MOTION_OPTIONS: readonly { value: SlideMotion; label: string }[] = [
+  { value: "none", label: "なし" },
+  { value: "zoomIn", label: "ズームイン" },
+  { value: "zoomOut", label: "ズームアウト" },
+];
+
 /** 選択中のスライドの設定 */
 export function SlideSettings() {
   // セレクターで新しいオブジェクトを作ると毎回再レンダリングされるため、参照が安定した値だけを選ぶ
   const slides = useProjectStore((state) => state.project.slides);
   const selectedSlideId = useProjectStore((state) => state.selectedSlideId);
-  const { setSlideDuration, setSlideFit } = projectStore.getState();
+  const { setSlideDuration, setSlideFit, setSlideMotion, setAllSlideMotions } =
+    projectStore.getState();
 
   const index = slides.findIndex((slide) => slide.id === selectedSlideId);
   const slide = slides[index];
@@ -46,11 +54,31 @@ export function SlideSettings() {
         value={slide.fit}
         onChange={(fit) => setSlideFit(slide.id, fit)}
       />
+      <SegmentedControl
+        label="動き"
+        options={MOTION_OPTIONS}
+        value={slide.motion}
+        onChange={(motion) => setSlideMotion(slide.id, motion)}
+      />
+      <div {...stylex.props(styles.actions)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => setAllSlideMotions(slide.motion)}
+          disabled={slides.every((s) => s.motion === slide.motion)}
+        >
+          動きをすべての写真に適用
+        </Button>
+      </div>
     </InspectorSection>
   );
 }
 
 const styles = stylex.create({
+  actions: {
+    display: "flex",
+    justifyContent: "flex-end",
+  },
   hint: {
     margin: 0,
     color: colors.textMuted,
