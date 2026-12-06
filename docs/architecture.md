@@ -15,7 +15,7 @@
 | E2E テスト             | [Playwright](https://playwright.dev/)                   | インストール済みの Google Chrome で本番ビルドを確認する        |
 | パッケージマネージャー | pnpm                                                    | バージョンは `package.json` の `packageManager` で固定         |
 | 描画・エフェクト       | WebGL2 + GLSL ES 3.00                                   | フィルター類を含むエフェクトはすべて GLSL                      |
-| 動画の書き出し         | WebCodecs + [Mediabunny](https://mediabunny.dev/)       | [ADR 0001](adr/0001-video-export.md)。導入は書き出し実装時     |
+| 動画の書き出し         | WebCodecs + [Mediabunny](https://mediabunny.dev/)       | [ADR 0001](adr/0001-video-export.md)                           |
 
 ## ディレクトリ構成
 
@@ -34,11 +34,14 @@ src/
 │   ├── layout.ts           #   cover / contain の配置計算
 │   ├── gl.ts               #   WebGL のヘルパー
 │   └── shaders/            #   GLSL（`?raw` で読み込む）
-├── export/                 # フレームを動画にエンコードする層。React に依存しない（書き出しの実装時に追加）
+├── export/                 # フレームを動画にエンコードする層。React に依存しない
+│   ├── exportVideo.ts      #   描画 → エンコード → mux の流れ、進捗とキャンセル
+│   └── outputFormat.ts     #   エンコードできる形式の選択（MP4 / H.264 優先、WebM にフォールバック）
 ├── editor/                 # エディタ UI（React）とその状態
 │   ├── Editor.tsx          #   画面全体のレイアウト
 │   ├── projectStore.ts     #   編集中のプロジェクトのストア（zustand）
 │   ├── photoDecoder.ts     #   画像ファイル → ImageBitmap
+│   ├── export/             #   書き出しボタンと進捗ダイアログ
 │   ├── preview/            #   プレビュー canvas と描画ループ、再生状態、再生コントロール
 │   └── timeline/           #   写真の追加、スライド一覧
 └── ui/                     # ドメインを知らない汎用 UI 部品と StyleX のデザイントークン
@@ -77,11 +80,13 @@ app → editor → export → renderer → project
 プロジェクトのデータと時刻 `t` を渡すと 1 フレームを描く、という関数（またはクラス）を `src/renderer/` に置き、プレビューと書き出しの両方から使う。
 
 - プレビュー: `requestAnimationFrame` で現在時刻を進めながら、画面上の canvas に描く
-- 書き出し: 時刻を `1 / fps` ずつ進めながら、書き出しサイズの canvas（`OffscreenCanvas` など）に描き、各フレームをエンコーダーに渡す
+- 書き出し: 出力解像度の `OffscreenCanvas` に、フレームごとに描いてエンコーダーに渡す。フレーム i で描く時刻は区間 `[i / fps, (i + 1) / fps)` の中央（`getFrameSampleTime`）にし、スライドの境界で浮動小数点の誤差により前後のスライドが混ざらないようにする
 
 経路を 1 本にすることで、「プレビューと書き出し結果の見た目が違う」問題を構造的に防ぐ。書き出しはリアルタイムである必要はなく、フレームを順番に確実に描くことを優先する。
 
-書き出しは WebCodecs でエンコードし、Mediabunny で MP4 / WebM に mux する（[ADR 0001](adr/0001-video-export.md)）。
+書き出しは WebCodecs でエンコードし、Mediabunny で MP4 / WebM に mux する（[ADR 0001](adr/0001-video-export.md)）。出力形式は実行時にエンコードできるかを確かめて選ぶ（MP4 / H.264 を優先し、使えなければ WebM の VP9・VP8・AV1）。書き出し中はモーダルダイアログで編集操作を止め、書き出し対象のプロジェクトや写真が途中で変わらないようにする。
+
+書き出した動画は、完成するまで全体をメモリに持つ（`BufferTarget` と、Web で再生しやすいよう moov を先頭に置く `fastStart: "in-memory"`）。1〜2 秒の写真を数十枚並べる用途（数分以内）を想定している。これより長い動画に対応する場合は、`StreamTarget` でファイルへ直接書き出す方式を検討する。
 
 ### 描画・書き出し層は React から切り離す
 

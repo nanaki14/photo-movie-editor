@@ -3,6 +3,7 @@ import {
   advancePlaybackTime,
   clampSlideDuration,
   getFrameCount,
+  getFrameSampleTime,
   getSlideAt,
   getTotalDuration,
   MAX_PLAYBACK_STEP,
@@ -81,5 +82,25 @@ describe("advancePlaybackTime", () => {
 
   it("合計時間が 0 なら 0", () => {
     expect(advancePlaybackTime(1, 0.1, 0)).toBe(0);
+  });
+});
+
+describe("getFrameSampleTime", () => {
+  it("フレーム区間の中央の時刻を返す", () => {
+    expect(getFrameSampleTime(0, 30)).toBeCloseTo(1 / 60);
+    expect(getFrameSampleTime(29, 30)).toBeCloseTo(29.5 / 30);
+  });
+
+  it("小数の秒数が続いても、境界のフレームが正しいスライドに入る", () => {
+    // 1.2 + 1.3 + 1.1 のように、合計が浮動小数点で表せない秒数の並び
+    const tricky = [slide("a", 1.2), slide("b", 1.3), slide("c", 1.1)];
+    const fps = 30;
+    const indexes = Array.from(
+      { length: getFrameCount(getTotalDuration(tricky), fps) },
+      (_, i) => getSlideAt(tricky, getFrameSampleTime(i, fps))!.index,
+    );
+    expect(indexes.filter((i) => i === 0)).toHaveLength(36);
+    expect(indexes.filter((i) => i === 1)).toHaveLength(39);
+    expect(indexes.filter((i) => i === 2)).toHaveLength(33);
   });
 });
