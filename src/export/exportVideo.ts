@@ -51,29 +51,35 @@ export async function exportVideo(
   try {
     await output.start();
 
-    const frameCount = getFrameCount(getTotalDuration(project.slides), project.fps);
-    const frameDuration = 1 / project.fps;
+    const fps = project.fps;
+    const frameCount = getFrameCount(getTotalDuration(project.slides), fps);
     for (let frame = 0; frame < frameCount; frame++) {
       signal?.throwIfAborted();
-      renderer.render(project, getFrameSampleTime(frame, project.fps), sources);
-      // add() は描画直後の canvas をその場で取り込む。待つのはエンコーダーの受け入れ（背圧）
-      await videoSource.add(frame * frameDuration, frameDuration);
+      renderer.render(project, getFrameSampleTime(frame, fps), sources);
+      // add() は描画直後の canvas を同じタスク内で取り込む（preserveDrawingBuffer: false でも消える前に読める）。
+      // await で待つのはエンコーダーの受け入れ（背圧）
+      await videoSource.add(frame / fps, 1 / fps);
       onProgress?.((frame + 1) / frameCount);
     }
 
     signal?.throwIfAborted();
     await output.finalize();
+    signal?.throwIfAborted();
   } catch (error) {
-    if (output.state !== "finalized" && output.state !== "canceled") await output.cancel();
+    if (output.state !== "finalized" && output.state !== "canceled") {
+      // 後始末の失敗で元の例外（AbortError など）を上書きしない
+      await output.cancel().catch(() => {});
+    }
     throw error;
   } finally {
     renderer.dispose();
   }
 
+  // 出力全体をメモリに持つため、長い動画ほどメモリを使う（docs/architecture.md の「書き出し」を参照）
   const buffer = output.target.buffer;
   if (!buffer) throw new Error("書き出しの結果が空です");
   return {
-    blob: new Blob([buffer], { type: choice.format.mimeType }),
+    blob: new Blob([new Uint8Array(buffer)], { type: choice.format.mimeType }),
     fileExtension: choice.format.fileExtension,
   };
 }

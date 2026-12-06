@@ -139,3 +139,25 @@ export async function expectPixel(
     })
     .toBe("match");
 }
+
+/**
+ * 書き出しでのフレームの取り込み（VideoFrame の生成）を 1 枚あたり `delayMs` 遅くし、ページを読み直す。
+ * エンコーダーの速さに左右されずに、書き出し中の操作（キャンセルなど）を試せるようにする。
+ */
+export async function slowDownFrameCapture(page: Page, delayMs = 20) {
+  await page.addInitScript((delay) => {
+    const Original = globalThis.VideoFrame;
+    // 書き出しは canvas から VideoFrame を作るため、その形のコンストラクタだけを包む
+    class SlowVideoFrame extends Original {
+      constructor(image: CanvasImageSource, init?: VideoFrameInit) {
+        const until = performance.now() + delay;
+        while (performance.now() < until) {
+          // busy wait
+        }
+        super(image, init);
+      }
+    }
+    globalThis.VideoFrame = SlowVideoFrame as unknown as typeof VideoFrame;
+  }, delayMs);
+  await page.reload();
+}

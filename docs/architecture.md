@@ -86,6 +86,8 @@ app → editor → export → renderer → project
 
 書き出しは WebCodecs でエンコードし、Mediabunny で MP4 / WebM に mux する（[ADR 0001](adr/0001-video-export.md)）。出力形式は実行時にエンコードできるかを確かめて選ぶ（MP4 / H.264 を優先し、使えなければ WebM の VP9・VP8・AV1）。書き出し中はモーダルダイアログで編集操作を止め、書き出し対象のプロジェクトや写真が途中で変わらないようにする。
 
+書き出した動画は、完成するまで全体をメモリに持つ（`BufferTarget` と、Web で再生しやすいよう moov を先頭に置く `fastStart: "in-memory"`）。1〜2 秒の写真を数十枚並べる用途（数分以内）を想定している。これより長い動画に対応する場合は、`StreamTarget` でファイルへ直接書き出す方式を検討する。
+
 ### 描画・書き出し層は React から切り離す
 
 `src/renderer/` と `src/export/` はプレーンな TypeScript にする。React 側は canvas の生成・破棄と、再生位置などの状態を渡すだけにする。編集操作のたびに React の再レンダリングで描画ループを作り直さないためと、書き出しを Web Worker に移せる余地を残すためである。

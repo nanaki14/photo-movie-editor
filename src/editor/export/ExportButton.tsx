@@ -8,13 +8,14 @@ import { projectStore, useProjectStore } from "../projectStore.ts";
 
 type ExportState =
   | { status: "idle" }
-  | { status: "exporting"; progress: number }
+  | { status: "exporting"; percent: number }
   | { status: "done"; url: string; fileName: string }
   | { status: "error"; message: string };
 
 /**
  * 書き出しボタンと進捗ダイアログ。
  * 書き出し中はモーダルダイアログで他の操作を止め、書き出し対象のプロジェクトが変わらないようにする。
+ * ダイアログがどの経路で閉じても（ボタン、Esc、アンマウント）書き出しを中断する。
  */
 export function ExportButton() {
   const hasSlides = useProjectStore((state) => state.project.slides.length > 0);
@@ -28,41 +29,51 @@ export function ExportButton() {
     return () => URL.revokeObjectURL(downloadUrl);
   }, [downloadUrl]);
 
+  useEffect(() => () => abortRef.current?.abort(), []);
+
   const startExport = async () => {
+    abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
     playbackStore.getState().pause();
-    setState({ status: "exporting", progress: 0 });
-    dialogRef.current?.showModal();
+    setState({ status: "exporting", percent: 0 });
+    if (!dialogRef.current?.open) dialogRef.current?.showModal();
 
     const { project, bitmaps } = projectStore.getState();
     try {
       const video = await exportVideo(project, bitmaps, {
         signal: controller.signal,
-        onProgress: (progress) => setState({ status: "exporting", progress }),
+        onProgress: (progress) => {
+          // 再レンダリングを減らすため、表示が変わるときだけ更新する
+          const percent = Math.floor(progress * 100);
+          setState((prev) =>
+            prev.status === "exporting" && prev.percent === percent
+              ? prev
+              : { status: "exporting", percent },
+          );
+        },
       });
+      controller.signal.throwIfAborted();
       const url = URL.createObjectURL(video.blob);
       const fileName = `photo-movie-${formatTimestamp(new Date())}${video.fileExtension}`;
       setState({ status: "done", url, fileName });
       triggerDownload(url, fileName);
     } catch (error) {
-      if (controller.signal.aborted) {
-        setState({ status: "idle" });
-        dialogRef.current?.close();
-      } else {
-        setState({
-          status: "error",
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
+      if (controller.signal.aborted) return;
+      setState({
+        status: "error",
+        message: error instanceof Error ? error.message : String(error),
+      });
     } finally {
-      abortRef.current = null;
+      if (abortRef.current === controller) abortRef.current = null;
     }
   };
 
-  const closeDialog = () => {
+  // Esc キーやボタンなど、どの経路で閉じても呼ばれる
+  const handleClose = () => {
     abortRef.current?.abort();
-    dialogRef.current?.close();
+    abortRef.current = null;
+    setState({ status: "idle" });
   };
 
   return (
@@ -73,42 +84,51 @@ export function ExportButton() {
       <dialog
         ref={dialogRef}
         aria-labelledby="export-dialog-title"
-        // Esc キーで閉じたときも書き出しを中断する
-        onCancel={closeDialog}
+        onClose={handleClose}
         {...stylex.props(styles.dialog)}
       >
         <h2 id="export-dialog-title" {...stylex.props(styles.title)}>
           動画の書き出し
         </h2>
 
-        {state.status === "exporting" && (
-          <>
-            <progress
-              aria-label="書き出しの進捗"
-              value={state.progress}
-              max={1}
-              {...stylex.props(styles.progress)}
-            />
-            <p {...stylex.props(styles.text)}>{Math.floor(state.progress * 100)}%</p>
-          </>
-        )}
-        {state.status === "done" && (
-          <p {...stylex.props(styles.text)}>
-            書き出しが完了しました。ダウンロードが始まらない場合は{" "}
-            <a href={state.url} download={state.fileName} {...stylex.props(styles.link)}>
-              こちら
-            </a>
-            から保存してください。
-          </p>
-        )}
-        {state.status === "error" && (
-          <p role="alert" {...stylex.props(styles.text, styles.error)}>
-            書き出しに失敗しました: {state.message}
-          </p>
-        )}
+        <div aria-live="polite">
+          {state.status === "exporting" && (
+            <>
+              <progress
+                aria-label="書き出しの進捗"
+                aria-valuetext={`${state.percent}%`}
+                value={state.percent}
+                max={100}
+                {...stylex.props(styles.progress)}
+              />
+              <p {...stylex.props(styles.text)}>
+                {state.percent < 100 ? `${state.percent}%` : "仕上げています…"}
+              </p>
+            </>
+          )}
+          {state.status === "done" && (
+            <p {...stylex.props(styles.text)}>
+              書き出しが完了しました。ダウンロードが始まらない場合は{" "}
+              <a href={state.url} download={state.fileName} {...stylex.props(styles.link)}>
+                こちら
+              </a>
+              から保存してください。
+            </p>
+          )}
+          {state.status === "error" && (
+            <p role="alert" {...stylex.props(styles.text, styles.error)}>
+              書き出しに失敗しました: {state.message}
+            </p>
+          )}
+        </div>
 
         <div {...stylex.props(styles.actions)}>
-          <Button onClick={closeDialog}>
+          {state.status === "error" && (
+            <Button variant="primary" onClick={() => void startExport()}>
+              もう一度
+            </Button>
+          )}
+          <Button onClick={() => dialogRef.current?.close()}>
             {state.status === "exporting" ? "キャンセル" : "閉じる"}
           </Button>
         </div>
@@ -173,6 +193,7 @@ const styles = stylex.create({
   actions: {
     display: "flex",
     justifyContent: "flex-end",
+    gap: space.sm,
     marginTop: space.lg,
   },
 });
