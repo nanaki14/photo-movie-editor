@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   advancePlaybackTime,
-  clampSlideDuration,
   getFrameCount,
   getFrameIndex,
   getFrameSampleTime,
@@ -9,6 +8,7 @@ import {
   getSlideStartTime,
   getTotalDuration,
   MAX_PLAYBACK_STEP,
+  snapSlideDuration,
 } from "./timeline.ts";
 import type { Slide } from "./types.ts";
 
@@ -49,11 +49,18 @@ describe("getSlideAt", () => {
   });
 });
 
-describe("clampSlideDuration", () => {
-  it("1〜2 秒に収め、0.1 秒単位に丸める", () => {
-    expect(clampSlideDuration(0.2)).toBe(1);
-    expect(clampSlideDuration(3)).toBe(2);
-    expect(clampSlideDuration(1.234)).toBe(1.2);
+describe("snapSlideDuration", () => {
+  it("1・1.5・2 秒のうち最も近い値に丸める", () => {
+    expect(snapSlideDuration(0.2)).toBe(1);
+    expect(snapSlideDuration(3)).toBe(2);
+    expect(snapSlideDuration(1.2)).toBe(1);
+    expect(snapSlideDuration(1.4)).toBe(1.5);
+    expect(snapSlideDuration(1.8)).toBe(2);
+  });
+
+  it("ちょうど中間なら短いほうにする", () => {
+    expect(snapSlideDuration(1.25)).toBe(1);
+    expect(snapSlideDuration(1.75)).toBe(1.5);
   });
 });
 

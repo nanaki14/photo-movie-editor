@@ -6,6 +6,7 @@ import { colors, radius, space } from "../../ui/tokens.stylex.ts";
 import { playbackStore } from "../preview/playbackStore.ts";
 import { projectStore, useProjectStore } from "../projectStore.ts";
 import { Thumbnail } from "./Thumbnail.tsx";
+import { formatSlideDuration } from "../slideDuration.ts";
 
 /** タイムライン内のドラッグで運ぶデータの種類。ファイルのドロップと区別する */
 const SLIDE_DRAG_TYPE = "application/x-photo-movie-slide";
@@ -127,7 +128,7 @@ export function Timeline() {
             </button>
             <div {...stylex.props(styles.meta)}>
               <span>{index + 1}</span>
-              <span>{slide.duration.toFixed(1)}秒</span>
+              <span>{formatSlideDuration(slide.duration)}</span>
             </div>
             <div {...stylex.props(styles.actions)}>
               <Button
