@@ -3,6 +3,7 @@ import {
   advancePlaybackTime,
   clampSlideDuration,
   getFrameCount,
+  getFrameIndex,
   getFrameSampleTime,
   getSlideAt,
   getSlideStartTime,
@@ -110,5 +111,22 @@ describe("getSlideStartTime", () => {
   it("そのスライドより前の秒数の合計を返す", () => {
     expect(getSlideStartTime(slides, 0)).toBe(0);
     expect(getSlideStartTime(slides, 2)).toBe(2.5);
+  });
+});
+
+describe("getFrameIndex", () => {
+  it.each([24, 25, 30, 60])(
+    "シークした時刻（frame / fps）が同じフレームに戻る（%d fps）",
+    (fps) => {
+      for (let frame = 0; frame <= 1000; frame++) {
+        expect(getFrameIndex(frame / fps, fps)).toBe(frame);
+      }
+    },
+  );
+
+  it("書き出しで描く時刻（フレーム区間の中央）も同じフレームになる", () => {
+    for (let frame = 0; frame <= 1000; frame++) {
+      expect(getFrameIndex(getFrameSampleTime(frame, 30), 30)).toBe(frame);
+    }
   });
 });

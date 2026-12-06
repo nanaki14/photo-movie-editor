@@ -1,6 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { ALL_FORMATS, BufferSource, Input } from "mediabunny";
-import { createImages, expect, isNearColor, slowDownFrameCapture, test } from "./helpers.ts";
+import {
+  createImages,
+  decodeVideoPixels,
+  expect,
+  isNearColor,
+  slowDownFrameCapture,
+  test,
+} from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -49,43 +56,7 @@ test("書き出した動画のフレーム数・サイズ・内容がプレビ�
     },
     { time: 2.25, points: [{ x: 0.5, y: 0.5 }] },
   ];
-  const colors = await page.evaluate(
-    async ({ base64, type, frames }) => {
-      const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-      const video = document.createElement("video");
-      video.muted = true;
-      video.src = URL.createObjectURL(new Blob([data], { type }));
-      await new Promise((resolve, reject) => {
-        video.addEventListener("loadeddata", resolve, { once: true });
-        video.addEventListener("error", () => reject(new Error("動画を読み込めません")), {
-          once: true,
-        });
-      });
-
-      const results: [number, number, number][] = [];
-      for (const frame of frames) {
-        const seeked = new Promise((resolve) =>
-          video.addEventListener("seeked", resolve, { once: true }),
-        );
-        video.currentTime = frame.time;
-        await seeked;
-        const canvas = new OffscreenCanvas(video.videoWidth, video.videoHeight);
-        const context = canvas.getContext("2d")!;
-        context.drawImage(video, 0, 0);
-        for (const point of frame.points) {
-          const [r, g, b] = context.getImageData(
-            Math.floor(video.videoWidth * point.x),
-            Math.floor(video.videoHeight * point.y),
-            1,
-            1,
-          ).data;
-          results.push([r!, g!, b!]);
-        }
-      }
-      return results;
-    },
-    { base64: bytes.toString("base64"), type: mimeType, frames: samples },
-  );
+  const colors = await decodeVideoPixels(page, bytes, mimeType, samples);
 
   // 0.5 秒: 4 分割の写真（左上・右上・左下・右下）、2.25 秒: 青一色の写真
   const expected: [number, number, number][] = [

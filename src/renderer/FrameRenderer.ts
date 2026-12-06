@@ -1,4 +1,4 @@
-import { getSlideAt } from "../project/timeline.ts";
+import { getFrameIndex, getSlideAt } from "../project/timeline.ts";
 import type { Project } from "../project/types.ts";
 import { createProgram, getUniformLocation, parseHexColor } from "./gl.ts";
 import { computeFitRect } from "./layout.ts";
@@ -9,6 +9,27 @@ export type RenderTarget = HTMLCanvasElement | OffscreenCanvas;
 
 /** photoId をキーにした、描画に使う画素データ */
 export type PhotoSources = ReadonlyMap<string, TexImageSource>;
+
+const UNIFORM_NAMES = [
+  "photo",
+  "hasPhoto",
+  "photoRect",
+  "background",
+  "brightness",
+  "contrast",
+  "saturation",
+  "temperature",
+  "vignette",
+  "grain",
+  "grainSize",
+  "pixelScale",
+  "seed",
+] as const;
+
+type Uniforms = Record<(typeof UNIFORM_NAMES)[number], WebGLUniformLocation>;
+
+/** 粒の大きさ（grainSize）の基準にする短辺のピクセル数 */
+const GRAIN_REFERENCE_SHORT_SIDE = 1080;
 
 interface CachedTexture {
   source: TexImageSource;
@@ -24,12 +45,7 @@ export class FrameRenderer {
   readonly #gl: WebGL2RenderingContext;
   readonly #program: WebGLProgram;
   readonly #vao: WebGLVertexArrayObject;
-  readonly #uniforms: {
-    photo: WebGLUniformLocation;
-    hasPhoto: WebGLUniformLocation;
-    photoRect: WebGLUniformLocation;
-    background: WebGLUniformLocation;
-  };
+  readonly #uniforms: Uniforms;
   readonly #textures = new Map<string, CachedTexture>();
 
   constructor(canvas: RenderTarget) {
@@ -46,12 +62,10 @@ export class FrameRenderer {
 
     this.#program = createProgram(gl, vertexSource, fragmentSource);
     this.#vao = gl.createVertexArray();
-    this.#uniforms = {
-      photo: getUniformLocation(gl, this.#program, "u_photo"),
-      hasPhoto: getUniformLocation(gl, this.#program, "u_hasPhoto"),
-      photoRect: getUniformLocation(gl, this.#program, "u_photoRect"),
-      background: getUniformLocation(gl, this.#program, "u_background"),
-    };
+    const program = this.#program;
+    this.#uniforms = Object.fromEntries(
+      UNIFORM_NAMES.map((name) => [name, getUniformLocation(gl, program, `u_${name}`)]),
+    ) as Uniforms;
   }
 
   render(project: Project, time: number, sources: PhotoSources): void {
@@ -65,6 +79,7 @@ export class FrameRenderer {
     gl.useProgram(this.#program);
     gl.bindVertexArray(this.#vao);
     gl.uniform3f(this.#uniforms.background, ...parseHexColor(project.backgroundColor));
+    this.#setEffectUniforms(project, time, width, height);
 
     const current = getSlideAt(project.slides, time);
     const photo = current ? project.photos[current.slide.photoId] : undefined;
@@ -90,6 +105,21 @@ export class FrameRenderer {
     this.#textures.clear();
     gl.deleteVertexArray(this.#vao);
     gl.deleteProgram(this.#program);
+  }
+
+  #setEffectUniforms(project: Project, time: number, width: number, height: number): void {
+    const gl = this.#gl;
+    const { effects } = project;
+    gl.uniform1f(this.#uniforms.brightness, effects.brightness);
+    gl.uniform1f(this.#uniforms.contrast, effects.contrast);
+    gl.uniform1f(this.#uniforms.saturation, effects.saturation);
+    gl.uniform1f(this.#uniforms.temperature, effects.temperature);
+    gl.uniform1f(this.#uniforms.vignette, effects.vignette);
+    gl.uniform1f(this.#uniforms.grain, effects.grain);
+    gl.uniform1f(this.#uniforms.grainSize, effects.grainSize);
+    gl.uniform1f(this.#uniforms.pixelScale, Math.min(width, height) / GRAIN_REFERENCE_SHORT_SIDE);
+    // プレビューのシーク位置（frame / fps）と書き出しの時刻（区間の中央）が同じフレーム番号になる
+    gl.uniform1ui(this.#uniforms.seed, getFrameIndex(time, project.fps));
   }
 
   #getTexture(photoId: string, source: TexImageSource): WebGLTexture {

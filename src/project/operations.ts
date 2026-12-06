@@ -1,6 +1,13 @@
 import { DEFAULT_FPS, DEFAULT_SLIDE_DURATION } from "./constants.ts";
+import {
+  clampEffect,
+  EFFECT_RANGES,
+  isSameEffects,
+  NEUTRAL_EFFECTS,
+  type EffectKey,
+} from "./effects.ts";
 import { clampSlideDuration } from "./timeline.ts";
-import type { AspectRatio, FitMode, Photo, Project, Slide } from "./types.ts";
+import type { AspectRatio, Effects, FitMode, Photo, Project, Slide } from "./types.ts";
 
 export function createProject(): Project {
   return {
@@ -9,6 +16,7 @@ export function createProject(): Project {
     backgroundColor: "#000000",
     photos: {},
     slides: [],
+    effects: { ...NEUTRAL_EFFECTS },
   };
 }
 
@@ -86,6 +94,21 @@ export function setBackgroundColor(project: Project, color: string): Project {
   const normalized = color.toLowerCase();
   if (!/^#[0-9a-f]{6}$/.test(normalized) || normalized === project.backgroundColor) return project;
   return { ...project, backgroundColor: normalized };
+}
+
+/** エフェクトの 1 項目を変える。範囲内に丸める */
+export function setEffect(project: Project, key: EffectKey, value: number): Project {
+  const clamped = clampEffect(key, value);
+  if (project.effects[key] === clamped) return project;
+  return { ...project, effects: { ...project.effects, [key]: clamped } };
+}
+
+/** エフェクトをまとめて置き換える（プリセットの適用など） */
+export function setEffects(project: Project, effects: Readonly<Effects>): Project {
+  const next = Object.fromEntries(
+    (Object.keys(EFFECT_RANGES) as EffectKey[]).map((key) => [key, clampEffect(key, effects[key])]),
+  ) as unknown as Effects;
+  return isSameEffects(project.effects, next) ? project : { ...project, effects: next };
 }
 
 function updateSlide(

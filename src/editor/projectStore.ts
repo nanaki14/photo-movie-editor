@@ -8,10 +8,13 @@ import {
   setAllSlideDurations,
   setAspectRatio,
   setBackgroundColor,
+  setEffect,
+  setEffects,
   setSlideDuration,
   setSlideFit,
 } from "../project/operations.ts";
-import type { AspectRatio, FitMode, Project } from "../project/types.ts";
+import type { EffectKey } from "../project/effects.ts";
+import type { AspectRatio, Effects, FitMode, Project } from "../project/types.ts";
 import { decodePhotoFiles } from "./photoDecoder.ts";
 
 interface ProjectState {
@@ -33,6 +36,8 @@ interface ProjectActions {
   setSlideFit: (slideId: string, fit: FitMode) => void;
   setAspectRatio: (aspectRatio: AspectRatio) => void;
   setBackgroundColor: (color: string) => void;
+  setEffect: (key: EffectKey, value: number) => void;
+  setEffects: (effects: Readonly<Effects>) => void;
 }
 
 export type ProjectStore = ProjectState & ProjectActions;
@@ -82,6 +87,8 @@ export const projectStore = createStore<ProjectStore>()((set, get) => ({
   setSlideFit: (slideId, fit) => updateProject(set, (p) => setSlideFit(p, slideId, fit)),
   setAspectRatio: (aspectRatio) => updateProject(set, (p) => setAspectRatio(p, aspectRatio)),
   setBackgroundColor: (color) => updateProject(set, (p) => setBackgroundColor(p, color)),
+  setEffect: (key, value) => updateProject(set, (p) => setEffect(p, key, value)),
+  setEffects: (effects) => updateProject(set, (p) => setEffects(p, effects)),
 }));
 
 /** プロジェクトを純粋関数で更新する。変化がなければストアを更新しない */

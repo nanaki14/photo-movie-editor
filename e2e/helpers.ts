@@ -161,3 +161,54 @@ export async function slowDownFrameCapture(page: Page, delayMs = 20) {
   }, delayMs);
   await page.reload();
 }
+
+/** 動画ファイルをブラウザの <video> でデコードし、指定した時刻・位置の画素の色を返す */
+export async function decodeVideoPixels(
+  page: Page,
+  bytes: Buffer,
+  mimeType: string,
+  frames: readonly { time: number; points: readonly { x: number; y: number }[] }[],
+): Promise<[number, number, number][]> {
+  return page.evaluate(
+    async ({ base64, type, samples }) => {
+      const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const video = document.createElement("video");
+      video.muted = true;
+      video.src = URL.createObjectURL(new Blob([data], { type }));
+      await new Promise((resolve, reject) => {
+        video.addEventListener("loadeddata", resolve, { once: true });
+        video.addEventListener("error", () => reject(new Error("動画を読み込めません")), {
+          once: true,
+        });
+      });
+
+      const results: [number, number, number][] = [];
+      for (const sample of samples) {
+        const seeked = new Promise((resolve) =>
+          video.addEventListener("seeked", resolve, { once: true }),
+        );
+        video.currentTime = sample.time;
+        await seeked;
+        const canvas = new OffscreenCanvas(video.videoWidth, video.videoHeight);
+        const context = canvas.getContext("2d")!;
+        context.drawImage(video, 0, 0);
+        for (const point of sample.points) {
+          const [r, g, b] = context.getImageData(
+            Math.floor(video.videoWidth * point.x),
+            Math.floor(video.videoHeight * point.y),
+            1,
+            1,
+          ).data;
+          results.push([r!, g!, b!]);
+        }
+      }
+      return results;
+    },
+    { base64: bytes.toString("base64"), type: mimeType, samples: frames },
+  );
+}
+
+/** 色がほぼ無彩色（R・G・B の差が小さい）か */
+export function isGray(color: readonly [number, number, number], tolerance = 8): boolean {
+  return Math.max(...color) - Math.min(...color) <= tolerance;
+}
