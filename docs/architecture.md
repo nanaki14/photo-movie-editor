@@ -7,6 +7,7 @@
 | ビルド / 開発サーバー  | [Vite](https://vite.dev/) 8                             |                                                                |
 | UI                     | React 19                                                |                                                                |
 | スタイリング           | [StyleX](https://stylexjs.com/)                         | `@stylexjs/unplugin` の Vite アダプターでビルド時に CSS を生成 |
+| アイコン               | [Lucide](https://lucide.dev/)（`lucide-react`）         | アイコンだけのボタンには `aria-label` を付ける                 |
 | 型チェック             | TypeScript 7                                            | `tsc -b`（tsconfig は app / node の project references 構成）  |
 | Lint                   | [oxlint](https://oxc.rs/docs/guide/usage/linter.html)   | 設定: `.oxlintrc.json`                                         |
 | フォーマット           | [oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) | 設定: `.oxfmtrc.json`                                          |

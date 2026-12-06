@@ -4,7 +4,8 @@ import { colors, radius, space } from "./tokens.stylex.ts";
 
 type ButtonProps = Omit<ComponentProps<"button">, "className" | "style"> & {
   variant?: "primary" | "secondary" | "ghost";
-  size?: "md" | "sm";
+  /** icon: アイコンだけの正方形のボタン。aria-label を必ず付ける */
+  size?: "md" | "sm" | "icon";
 };
 
 export function Button({
@@ -17,7 +18,12 @@ export function Button({
     <button
       type={type}
       {...props}
-      {...stylex.props(styles.base, styles[variant], size === "sm" && styles.small)}
+      {...stylex.props(
+        styles.base,
+        styles[variant],
+        size === "sm" && styles.small,
+        size === "icon" && styles.icon,
+      )}
     />
   );
 }
@@ -46,6 +52,13 @@ const styles = stylex.create({
     },
     transitionProperty: "background-color, border-color",
     transitionDuration: "120ms",
+  },
+  icon: {
+    width: 40,
+    height: 40,
+    paddingInline: 0,
+    borderRadius: "50%",
+    flexShrink: 0,
   },
   small: {
     minHeight: 24,
