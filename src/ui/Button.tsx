@@ -1,0 +1,62 @@
+import * as stylex from "@stylexjs/stylex";
+import type { ComponentProps } from "react";
+import { colors, radius, space } from "./tokens.stylex.ts";
+
+type ButtonProps = Omit<ComponentProps<"button">, "className" | "style"> & {
+  variant?: "primary" | "secondary" | "ghost";
+};
+
+export function Button({ variant = "secondary", type = "button", ...props }: ButtonProps) {
+  return <button type={type} {...props} {...stylex.props(styles.base, styles[variant])} />;
+}
+
+const styles = stylex.create({
+  base: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.xs,
+    minHeight: 32,
+    paddingInline: space.md,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderRadius: radius.sm,
+    fontFamily: "inherit",
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: {
+      default: "pointer",
+      ":disabled": "not-allowed",
+    },
+    opacity: {
+      default: 1,
+      ":disabled": 0.5,
+    },
+    transitionProperty: "background-color, border-color",
+    transitionDuration: "120ms",
+  },
+  primary: {
+    backgroundColor: {
+      default: colors.accent,
+      ":hover:not(:disabled)": colors.accentHover,
+    },
+    borderColor: "transparent",
+    color: colors.onAccent,
+  },
+  secondary: {
+    backgroundColor: {
+      default: colors.surfaceRaised,
+      ":hover:not(:disabled)": colors.border,
+    },
+    borderColor: colors.border,
+    color: colors.text,
+  },
+  ghost: {
+    backgroundColor: {
+      default: "transparent",
+      ":hover:not(:disabled)": colors.surfaceRaised,
+    },
+    borderColor: "transparent",
+    color: colors.text,
+  },
+});

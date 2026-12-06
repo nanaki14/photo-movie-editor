@@ -1,0 +1,135 @@
+import * as stylex from "@stylexjs/stylex";
+import { useState, type DragEvent } from "react";
+import { colors, space } from "../ui/tokens.stylex.ts";
+import { PlaybackControls } from "./preview/PlaybackControls.tsx";
+import { PreviewCanvas } from "./preview/PreviewCanvas.tsx";
+import { projectStore } from "./projectStore.ts";
+import { PhotoImportButton } from "./timeline/PhotoImportButton.tsx";
+import { Timeline } from "./timeline/Timeline.tsx";
+
+export function Editor() {
+  const [notice, setNotice] = useState<string | null>(null);
+  const [importingCount, setImportingCount] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const importFiles = async (files: File[]) => {
+    setNotice(null);
+    setImportingCount((count) => count + files.length);
+    try {
+      const { failed } = await projectStore.getState().importPhotos(files);
+      if (failed.length > 0) setNotice(`読み込めなかったファイル: ${failed.join(", ")}`);
+    } finally {
+      setImportingCount((count) => count - files.length);
+    }
+  };
+
+  const handleDragOver = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    setIsDragging(true);
+  };
+
+  const handleDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length > 0) void importFiles(files);
+  };
+
+  return (
+    <div
+      onDragOver={handleDragOver}
+      onDragLeave={(e) => {
+        // 子要素への移動では解除しない
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false);
+      }}
+      onDrop={handleDrop}
+      {...stylex.props(styles.root, isDragging && styles.dragging)}
+    >
+      <header {...stylex.props(styles.header)}>
+        <h1 {...stylex.props(styles.title)}>Photo Movie Editor</h1>
+      </header>
+
+      <main {...stylex.props(styles.preview)}>
+        <PreviewCanvas />
+        <PlaybackControls />
+      </main>
+
+      <section aria-label="写真" {...stylex.props(styles.timeline)}>
+        <div {...stylex.props(styles.timelineHeader)}>
+          <PhotoImportButton onFiles={(files) => void importFiles(files)} />
+          <span role="status" {...stylex.props(styles.hint)}>
+            {importingCount > 0
+              ? `${importingCount}枚を読み込み中…`
+              : "ドラッグ＆ドロップでも追加できます"}
+          </span>
+          {notice && (
+            <span role="alert" {...stylex.props(styles.notice)}>
+              {notice}
+            </span>
+          )}
+        </div>
+        <Timeline />
+      </section>
+    </div>
+  );
+}
+
+const styles = stylex.create({
+  root: {
+    display: "grid",
+    gridTemplateRows: "auto minmax(0, 1fr) auto",
+    height: "100%",
+    outlineOffset: -4,
+  },
+  dragging: {
+    outlineWidth: 2,
+    outlineStyle: "dashed",
+    outlineColor: colors.accent,
+  },
+  header: {
+    display: "flex",
+    alignItems: "center",
+    paddingBlock: space.md,
+    paddingInline: space.lg,
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: colors.border,
+  },
+  title: {
+    margin: 0,
+    fontSize: 15,
+    fontWeight: 700,
+  },
+  preview: {
+    display: "grid",
+    gridTemplateRows: "minmax(0, 1fr) auto",
+    minHeight: 0,
+    paddingBlock: space.lg,
+    paddingInline: space.lg,
+  },
+  timeline: {
+    display: "grid",
+    gap: space.md,
+    padding: space.lg,
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  timelineHeader: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space.md,
+  },
+  hint: {
+    color: colors.textMuted,
+    fontSize: 12,
+  },
+  notice: {
+    color: colors.danger,
+    fontSize: 12,
+  },
+});
