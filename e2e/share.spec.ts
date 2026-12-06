@@ -8,17 +8,37 @@ import { createImages, expect, test } from "./helpers.ts";
 async function emulatePhone(page: Page, shareResult: "ok" | "cancel" | "fail" = "ok") {
   await page.addInitScript((result) => {
     const shared: { name: string; type: string; size: number }[] = [];
-    Object.assign(window, { sharedFiles: shared });
+    const calls = { settled: 0 };
+    Object.assign(window, { sharedFiles: shared, shareCalls: calls });
+    // 実際のブラウザと同じく、動画以外のファイルは共有できないものとして扱う
     Object.defineProperty(navigator, "canShare", {
-      value: (data: ShareData) => (data.files?.length ?? 0) > 0,
+      value: (data: ShareData) =>
+        (data.files?.length ?? 0) > 0 &&
+        (data.files ?? []).every((file) => /^video\/(mp4|webm)$/.test(file.type)),
     });
+    let pending = false;
     Object.defineProperty(navigator, "share", {
-      value: async (data: ShareData) => {
-        if (result === "cancel") throw new DOMException("cancelled", "AbortError");
-        if (result === "fail") throw new DOMException("共有に失敗", "NotAllowedError");
-        for (const file of data.files ?? []) {
-          shared.push({ name: file.name, type: file.type, size: file.size });
+      value: (data: ShareData) => {
+        // 実際のブラウザと同じく、利用者の操作の外や、共有シートを開いている間の呼び出しは拒否する
+        if (!navigator.userActivation.isActive) {
+          return Promise.reject(new DOMException("操作の外", "NotAllowedError"));
         }
+        if (pending) return Promise.reject(new DOMException("共有中", "InvalidStateError"));
+        pending = true;
+        return new Promise<void>((resolve, reject) => {
+          setTimeout(() => {
+            pending = false;
+            calls.settled++;
+            if (result === "cancel") reject(new DOMException("cancelled", "AbortError"));
+            else if (result === "fail") reject(new DOMException("共有に失敗", "NotAllowedError"));
+            else {
+              for (const file of data.files ?? []) {
+                shared.push({ name: file.name, type: file.type, size: file.size });
+              }
+              resolve();
+            }
+          }, 100);
+        });
       },
     });
     const original = window.matchMedia.bind(window);
@@ -68,9 +88,17 @@ test("スマホでは自動でダウンロードせず、共有シートに動�
 test("共有シートを閉じただけなら、エラーを出さない", async ({ page }) => {
   await emulatePhone(page, "cancel");
   await exportOnePhoto(page);
-  await page.getByRole("button", { name: "写真に保存・共有" }).click();
+  const button = page.getByRole("button", { name: "写真に保存・共有" });
+  await button.click();
+  // 共有シートを開いている間は押せない
+  await expect(button).toBeDisabled();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { shareCalls: { settled: number } }).shareCalls),
+    )
+    .toEqual({ settled: 1 });
+  await expect(button).toBeEnabled();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "写真に保存・共有" })).toBeEnabled();
 });
 
 test("共有に失敗したら、理由を表示する", async ({ page }) => {
